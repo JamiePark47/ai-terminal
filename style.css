@@ -766,6 +766,42 @@ a {
   font-size: 0.75rem;
 }
 
+.verify-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 20, 20, 0.35);
+}
+
+.verify-card {
+  width: min(420px, 100%);
+  padding: 24px;
+  background: var(--bg-surface);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.verify-copy {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.verify-error {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border: 2px solid var(--accent);
+  background: #fff1f0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
 @keyframes blink {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }

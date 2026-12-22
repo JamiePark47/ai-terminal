@@ -702,6 +702,10 @@
     showProvider("openai");
   }
 
+  const verifyModal = document.getElementById("verify-modal");
+  const verifyError = document.getElementById("verify-error");
+  const VERIFY_FLAG = "ai_terminal_human_verified";
+
   function openTerminal() {
     homeView.classList.add("hidden");
     chatView.classList.remove("hidden");
@@ -712,13 +716,66 @@
     }
   }
 
+  function closeVerifyModal() {
+    if (verifyModal) {
+      verifyModal.classList.add("hidden");
+    }
+  }
+
+  let pendingVerifyError = "";
+
+  function showVerifyError(message) {
+    pendingVerifyError = message;
+    if (!verifyError) {
+      return;
+    }
+    verifyError.textContent = message;
+    if (verifyModal && !verifyModal.classList.contains("hidden")) {
+      verifyError.classList.remove("hidden");
+    }
+  }
+
+  function requestTerminal() {
+    if (sessionStorage.getItem(VERIFY_FLAG) === "true") {
+      closeVerifyModal();
+      openTerminal();
+      return;
+    }
+    if (verifyError) {
+      if (pendingVerifyError) {
+        verifyError.textContent = pendingVerifyError;
+        verifyError.classList.remove("hidden");
+      } else {
+        verifyError.classList.add("hidden");
+      }
+    }
+    if (verifyModal) {
+      verifyModal.classList.remove("hidden");
+    }
+  }
+
+  window.onTurnstileSuccess = function () {
+    pendingVerifyError = "";
+    sessionStorage.setItem(VERIFY_FLAG, "true");
+    closeVerifyModal();
+    openTerminal();
+  };
+
+  window.onTurnstileError = function () {
+    showVerifyError("[ERR] Verification failed. Try again.");
+  };
+
+  window.onTurnstileExpired = function () {
+    showVerifyError("[ERR] Verification expired. Try again.");
+  };
+
   function showHome() {
     chatView.classList.add("hidden");
     homeView.classList.remove("hidden");
   }
 
   document.querySelectorAll(".js-open-terminal").forEach((button) => {
-    button.addEventListener("click", openTerminal);
+    button.addEventListener("click", requestTerminal);
   });
   if (chatLogo) {
     chatLogo.addEventListener("click", showHome);
