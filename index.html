@@ -187,16 +187,25 @@
     </main>
 
     <footer class="composer">
-      <form id="composer-form" class="composer-form" autocomplete="off">
-        <span class="composer-prefix" aria-hidden="true">&gt;</span>
-        <label class="sr-only" for="message-input">Prompt</label>
-        <textarea
-          id="message-input"
-          rows="1"
-          placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
-        ></textarea>
-        <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
-      </form>
+      <div class="composer-inner">
+        <div id="image-preview" class="image-preview hidden" role="group" aria-label="Selected image preview">
+          <img id="image-preview-image" alt="Selected image preview" />
+          <button type="button" id="remove-image-btn" class="btn btn-secondary" aria-label="Remove attached image">[X]</button>
+        </div>
+        <p id="composer-error" class="composer-error hidden" role="alert"></p>
+        <form id="composer-form" class="composer-form" autocomplete="off">
+          <span class="composer-prefix" aria-hidden="true">&gt;</span>
+          <label class="sr-only" for="message-input">Prompt</label>
+          <textarea
+            id="message-input"
+            rows="1"
+            placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
+          ></textarea>
+          <input id="image-input" class="hidden" type="file" accept="image/*" aria-label="Choose an image" />
+          <button type="button" id="image-upload-btn" class="btn btn-secondary" aria-label="Attach image">[IMG]</button>
+          <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
+        </form>
+      </div>
     </footer>
   </div>
 

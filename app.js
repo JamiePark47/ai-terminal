@@ -1,5 +1,7 @@
 (() => {
   const STORAGE_API_KEY = "api_key";
+  const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+  const IMAGE_PROVIDER_ERROR = "[ERR] Image upload requires a vision-capable key (OpenAI, Gemini, or Claude).";
   const SYSTEM_INSTRUCTION =
     "Never use emojis or emoticons in your responses. Use plain text, standard punctuation, or ASCII formatting only.";
 
@@ -65,9 +67,17 @@
   const composerForm = document.getElementById("composer-form");
   const messageInput = document.getElementById("message-input");
   const sendBtn = document.getElementById("send-btn");
+  const imageInput = document.getElementById("image-input");
+  const imageUploadBtn = document.getElementById("image-upload-btn");
+  const imagePreview = document.getElementById("image-preview");
+  const imagePreviewImage = document.getElementById("image-preview-image");
+  const removeImageBtn = document.getElementById("remove-image-btn");
+  const composerError = document.getElementById("composer-error");
   const toastEl = document.getElementById("toast");
 
   let conversationHistory = [];
+  let selectedImage = null;
+  let isReadingImage = false;
   let isSending = false;
   let abortController = null;
   let saveBadgeTimer = null;
@@ -189,16 +199,88 @@
     bubble.appendChild(label);
   }
 
-  function appendUserMessage(text) {
+  function appendUserMessage(text, imageDataUrl) {
     hideEmptyState();
     const { row, bubble } = createMessageRow("user");
     appendLabel(bubble, "YOU >");
-    const body = document.createElement("div");
-    body.className = "msg-body";
-    body.textContent = text;
-    bubble.appendChild(body);
+    if (text) {
+      const body = document.createElement("div");
+      body.className = "msg-body";
+      body.textContent = text;
+      bubble.appendChild(body);
+    }
+    if (imageDataUrl) {
+      const image = document.createElement("img");
+      image.className = "message-image";
+      image.src = imageDataUrl;
+      image.alt = "Attached image";
+      bubble.appendChild(image);
+    }
     messagesEl.appendChild(row);
     scrollToBottom();
+  }
+
+  function showComposerError(message) {
+    composerError.textContent = message;
+    composerError.classList.remove("hidden");
+  }
+
+  function clearComposerError() {
+    composerError.textContent = "";
+    composerError.classList.add("hidden");
+  }
+
+  function setSelectedImage(image) {
+    selectedImage = image;
+    if (image) {
+      imagePreviewImage.src = image.dataUrl;
+    } else {
+      imagePreviewImage.removeAttribute("src");
+    }
+    imagePreview.classList.toggle("hidden", !image);
+  }
+
+  function readImageFile(file) {
+    setSelectedImage(null);
+    clearComposerError();
+    const mimeType = file.type.toLowerCase();
+    if (!IMAGE_MIME_TYPES.includes(mimeType)) {
+      showComposerError("[ERR] Select a valid image file.");
+      return;
+    }
+    isReadingImage = true;
+    updateComposerControls();
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string" || !reader.result.startsWith(`data:${mimeType};base64,`)) {
+        showComposerError("[ERR] Could not read this image. Try another file.");
+        isReadingImage = false;
+        updateComposerControls();
+        return;
+      }
+      setSelectedImage({ dataUrl: reader.result, mimeType });
+      isReadingImage = false;
+      updateComposerControls();
+    };
+    reader.onerror = reader.onabort = () => {
+      showComposerError("[ERR] Could not read this image. Try another file.");
+      isReadingImage = false;
+      updateComposerControls();
+    };
+    try {
+      reader.readAsDataURL(file);
+    } catch (_error) {
+      showComposerError("[ERR] Could not read this image. Try another file.");
+      isReadingImage = false;
+      updateComposerControls();
+    }
+  }
+
+  function updateComposerControls() {
+    imageUploadBtn.disabled = isSending || isReadingImage;
+    removeImageBtn.disabled = isSending || isReadingImage;
+    sendBtn.disabled = isSending || isReadingImage;
+    newChatBtn.disabled = isSending || isReadingImage;
   }
 
   function renderMarkdown(text) {
@@ -343,9 +425,8 @@
 
   function setSendingState(sending) {
     isSending = sending;
-    sendBtn.disabled = sending;
+    updateComposerControls();
     messageInput.disabled = sending;
-    newChatBtn.disabled = sending;
   }
 
   function autoResizeTextarea() {
@@ -361,6 +442,9 @@
     hideTypingIndicator();
     showEmptyState();
     messageInput.value = "";
+    imageInput.value = "";
+    setSelectedImage(null);
+    clearComposerError();
     autoResizeTextarea();
     messageInput.focus();
   }
@@ -392,10 +476,26 @@
   function toOpenAiMessages(history) {
     return [
       { role: "system", content: SYSTEM_INSTRUCTION },
-      ...history.map((turn) => ({
-        role: turn.role === "assistant" ? "assistant" : "user",
-        content: turn.content,
-      })),
+      ...history.map((turn) => {
+        if (!turn.image) {
+          return {
+            role: turn.role === "assistant" ? "assistant" : "user",
+            content: turn.content,
+          };
+        }
+        const content = [];
+        if (turn.content) {
+          content.push({ type: "text", text: turn.content });
+        }
+        content.push({
+          type: "image_url",
+          image_url: { url: turn.image },
+        });
+        return {
+          role: turn.role === "assistant" ? "assistant" : "user",
+          content,
+        };
+      }),
     ];
   }
 
@@ -408,10 +508,45 @@
       }
       const last = messages[messages.length - 1];
       if (last && last.role === role) {
-        last.content = `${last.content}\n\n${turn.content}`;
+        if (!last.image && !turn.image && typeof last.content === "string") {
+          last.content = `${last.content}\n\n${turn.content}`;
+        } else {
+          if (!Array.isArray(last.content)) {
+            last.content = last.content ? [{ type: "text", text: last.content }] : [];
+          }
+          if (turn.content) {
+            last.content.push({ type: "text", text: turn.content });
+          }
+          if (turn.image) {
+            last.content.push({
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: turn.mimeType,
+                data: turn.image.split(",")[1],
+              },
+            });
+          }
+        }
         return;
       }
-      messages.push({ role, content: turn.content });
+      if (!turn.image) {
+        messages.push({ role, content: turn.content });
+        return;
+      }
+      const content = [];
+      if (turn.content) {
+        content.push({ type: "text", text: turn.content });
+      }
+      content.push({
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: turn.mimeType,
+          data: turn.image.split(",")[1],
+        },
+      });
+      messages.push({ role, content });
     });
     return messages;
   }
@@ -558,12 +693,13 @@
   }
 
   async function sendMessage() {
-    if (isSending) {
+    if (isSending || isReadingImage) {
       return;
     }
 
     const text = messageInput.value.trim();
-    if (!text) {
+    const image = selectedImage;
+    if (!text && !image) {
       return;
     }
 
@@ -574,13 +710,22 @@
       return;
     }
 
-    appendUserMessage(text);
+    if (image && !["openai", "gemini", "claude"].includes(provider.id)) {
+      showComposerError(IMAGE_PROVIDER_ERROR);
+      return;
+    }
+
+    clearComposerError();
+    appendUserMessage(text, image ? image.dataUrl : null);
     conversationHistory.push({
       role: "user",
       content: text,
+      ...(image ? { image: image.dataUrl, mimeType: image.mimeType } : {}),
     });
 
     messageInput.value = "";
+    imageInput.value = "";
+    setSelectedImage(null);
     autoResizeTextarea();
     setSendingState(true);
     showTypingIndicator();
@@ -793,6 +938,7 @@
 
   saveKeyBtn.addEventListener("click", saveApiKey);
   newChatBtn.addEventListener("click", newChat);
+  apiKeyInput.addEventListener("input", clearComposerError);
 
   composerForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -800,6 +946,20 @@
   });
 
   messageInput.addEventListener("input", autoResizeTextarea);
+  imageUploadBtn.addEventListener("click", () => imageInput.click());
+  imageInput.addEventListener("change", () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (file) {
+      readImageFile(file);
+      imageInput.value = "";
+    }
+  });
+  removeImageBtn.addEventListener("click", () => {
+    imageInput.value = "";
+    setSelectedImage(null);
+    clearComposerError();
+  });
+  messageInput.addEventListener("input", clearComposerError);
 
   messageInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
