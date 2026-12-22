@@ -1,0 +1,757 @@
+(() => {
+  const STORAGE_API_KEY = "api_key";
+  const SYSTEM_INSTRUCTION =
+    "Never use emojis or emoticons in your responses. Use plain text, standard punctuation, or ASCII formatting only.";
+
+  const PROVIDERS = [
+    {
+      prefix: "AIza",
+      id: "gemini",
+      label: "Gemini",
+      model: "gemini-2.5-flash",
+      kind: "openai",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    },
+    {
+      prefix: "sk-ant-",
+      id: "claude",
+      label: "Claude",
+      model: "claude-3-7-sonnet-latest",
+      kind: "anthropic",
+      url: "https://api.anthropic.com/v1/messages",
+    },
+    {
+      prefix: "gsk_",
+      id: "groq",
+      label: "Groq",
+      model: "openai/gpt-oss-120b",
+      kind: "openai",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+    },
+    {
+      prefix: "sk-or-",
+      id: "openrouter",
+      label: "OpenRouter",
+      model: "openai/gpt-4o-mini",
+      kind: "openai",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+    },
+    {
+      prefix: "xai-",
+      id: "xai",
+      label: "xAI",
+      model: "grok-2-latest",
+      kind: "openai",
+      url: "https://api.x.ai/v1/chat/completions",
+    },
+    {
+      prefix: "sk-",
+      id: "openai",
+      label: "OpenAI",
+      model: "gpt-4o-mini",
+      kind: "openai",
+      url: "https://api.openai.com/v1/chat/completions",
+    },
+  ];
+
+  const apiKeyInput = document.getElementById("api-key-input");
+  const saveKeyBtn = document.getElementById("save-key-btn");
+  const saveBadge = document.getElementById("save-badge");
+  const providerBadge = document.getElementById("provider-badge");
+  const providerBadgeText = document.getElementById("provider-badge-text");
+  const newChatBtn = document.getElementById("new-chat-btn");
+  const messagesEl = document.getElementById("messages");
+  const emptyState = document.getElementById("empty-state");
+  const composerForm = document.getElementById("composer-form");
+  const messageInput = document.getElementById("message-input");
+  const sendBtn = document.getElementById("send-btn");
+  const toastEl = document.getElementById("toast");
+
+  let conversationHistory = [];
+  let isSending = false;
+  let abortController = null;
+  let saveBadgeTimer = null;
+  let toastTimer = null;
+
+  function clearObsoleteSettings() {
+    localStorage.removeItem("base_url");
+    localStorage.removeItem("model_name");
+  }
+
+  function getSavedApiKey() {
+    return (localStorage.getItem(STORAGE_API_KEY) || "").trim();
+  }
+
+  function currentApiKey() {
+    return apiKeyInput.value.trim() || getSavedApiKey();
+  }
+
+  function detectProvider(apiKey) {
+    const key = String(apiKey || "").trim();
+    if (!key) {
+      return null;
+    }
+    return PROVIDERS.find((provider) => key.startsWith(provider.prefix)) || null;
+  }
+
+  function keyErrorMessage(apiKey) {
+    if (!String(apiKey || "").trim()) {
+      return "Paste and save an API key before sending a message.";
+    }
+    return "This API key prefix is not recognized. Use a Gemini, Claude, Groq, OpenRouter, xAI, or OpenAI key.";
+  }
+
+  function updateProviderBadge() {
+    const provider = detectProvider(getSavedApiKey());
+    if (!provider) {
+      providerBadge.hidden = true;
+      providerBadgeText.textContent = "INACTIVE";
+      return;
+    }
+    providerBadge.hidden = false;
+    providerBadgeText.textContent = `${provider.label} ACTIVE`;
+  }
+
+  function currentProviderLabel() {
+    const provider = detectProvider(currentApiKey());
+    return provider ? provider.label.toUpperCase() : "AI";
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.add("hidden");
+    }, 2200);
+  }
+
+  function showSaveBadge() {
+    saveBadge.hidden = false;
+    clearTimeout(saveBadgeTimer);
+    saveBadgeTimer = setTimeout(() => {
+      saveBadge.hidden = true;
+    }, 2200);
+  }
+
+  function restoreApiKey() {
+    apiKeyInput.value = getSavedApiKey();
+    updateProviderBadge();
+  }
+
+  function saveApiKey() {
+    const key = apiKeyInput.value.trim();
+    const provider = detectProvider(key);
+    if (!provider) {
+      appendErrorMessage(keyErrorMessage(key));
+      updateProviderBadge();
+      return;
+    }
+    localStorage.setItem(STORAGE_API_KEY, key);
+    apiKeyInput.value = key;
+    updateProviderBadge();
+    showSaveBadge();
+    showToast(`${provider.label} key saved locally.`);
+  }
+
+  function hideEmptyState() {
+    if (emptyState) {
+      emptyState.hidden = true;
+    }
+  }
+
+  function showEmptyState() {
+    if (emptyState) {
+      emptyState.hidden = false;
+    }
+  }
+
+  function scrollToBottom() {
+    messagesEl.scrollTo({
+      top: messagesEl.scrollHeight,
+      behavior: "smooth",
+    });
+  }
+
+  function createMessageRow(kind) {
+    const row = document.createElement("article");
+    row.className = `message message-${kind}`;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    row.appendChild(bubble);
+    return { row, bubble };
+  }
+
+  function appendLabel(bubble, text) {
+    const label = document.createElement("div");
+    label.className = "msg-label";
+    label.textContent = text;
+    bubble.appendChild(label);
+  }
+
+  function appendUserMessage(text) {
+    hideEmptyState();
+    const { row, bubble } = createMessageRow("user");
+    appendLabel(bubble, "YOU >");
+    const body = document.createElement("div");
+    body.className = "msg-body";
+    body.textContent = text;
+    bubble.appendChild(body);
+    messagesEl.appendChild(row);
+    scrollToBottom();
+  }
+
+  function renderMarkdown(text) {
+    if (window.marked && typeof window.marked.parse === "function") {
+      return window.marked.parse(text, { gfm: true, breaks: true });
+    }
+    const fallback = document.createElement("div");
+    fallback.textContent = text;
+    return fallback.innerHTML.replace(/\n/g, "<br>");
+  }
+
+  function sanitizeHtml(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    template.content
+      .querySelectorAll("script, iframe, object, embed, link, meta, style")
+      .forEach((node) => node.remove());
+    template.content.querySelectorAll("*").forEach((node) => {
+      Array.from(node.attributes).forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.trim().toLowerCase();
+        if (name.startsWith("on") || value.startsWith("javascript:")) {
+          node.removeAttribute(attr.name);
+        }
+      });
+    });
+    return template.innerHTML;
+  }
+
+  async function copyCodeText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_error) {
+        // Fall through to the legacy copy path when the Clipboard API is blocked.
+      }
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (_error) {
+      copied = false;
+    }
+    area.remove();
+    return copied;
+  }
+
+  function languageFromCode(codeEl) {
+    const className = codeEl ? codeEl.className : "";
+    const match = className.match(/language-([a-z0-9_+-]+)/i);
+    return match ? match[1] : "CODE";
+  }
+
+  function enhanceCodeBlocks(container) {
+    container.querySelectorAll("pre").forEach((pre) => {
+      if (pre.parentElement && pre.parentElement.classList.contains("code-block")) {
+        return;
+      }
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block";
+      const toolbar = document.createElement("div");
+      toolbar.className = "code-toolbar";
+      const lang = document.createElement("span");
+      lang.className = "code-lang";
+      lang.textContent = languageFromCode(pre.querySelector("code"));
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "copy-btn";
+      copyBtn.textContent = "[COPY]";
+      copyBtn.addEventListener("click", async () => {
+        const code = pre.textContent || "";
+        const copied = await copyCodeText(code);
+        if (!copied) {
+          copyBtn.textContent = "[COPY]";
+          return;
+        }
+        copyBtn.textContent = "[COPIED]";
+        copyBtn.classList.add("is-copied");
+        setTimeout(() => {
+          copyBtn.textContent = "[COPY]";
+          copyBtn.classList.remove("is-copied");
+        }, 1600);
+      });
+      toolbar.appendChild(lang);
+      toolbar.appendChild(copyBtn);
+      pre.replaceWith(wrapper);
+      wrapper.appendChild(toolbar);
+      wrapper.appendChild(pre);
+    });
+  }
+
+  function appendModelMessage(text) {
+    hideEmptyState();
+    const { row, bubble } = createMessageRow("model");
+    appendLabel(bubble, `AI // ${currentProviderLabel()}`);
+    const body = document.createElement("div");
+    body.className = "msg-body";
+    body.innerHTML = sanitizeHtml(renderMarkdown(cleanAssistantText(text)));
+    enhanceCodeBlocks(body);
+    bubble.appendChild(body);
+    messagesEl.appendChild(row);
+    scrollToBottom();
+  }
+
+  function appendErrorMessage(text) {
+    hideEmptyState();
+    const { row, bubble } = createMessageRow("error");
+    const message = String(text || "");
+    bubble.textContent = message.startsWith("[ERR]") ? message : `[ERR] ${message}`;
+    messagesEl.appendChild(row);
+    scrollToBottom();
+  }
+
+  function showTypingIndicator() {
+    hideTypingIndicator();
+    hideEmptyState();
+    const { row, bubble } = createMessageRow("typing");
+    row.id = "typing-indicator";
+    appendLabel(bubble, `AI // ${currentProviderLabel()}`);
+    const cursor = document.createElement("span");
+    cursor.className = "terminal-cursor";
+    cursor.setAttribute("aria-label", "Assistant is typing");
+    bubble.appendChild(cursor);
+    messagesEl.appendChild(row);
+    scrollToBottom();
+  }
+
+  function hideTypingIndicator() {
+    const existing = document.getElementById("typing-indicator");
+    if (existing) {
+      existing.remove();
+    }
+  }
+
+  function setSendingState(sending) {
+    isSending = sending;
+    sendBtn.disabled = sending;
+    messageInput.disabled = sending;
+    newChatBtn.disabled = sending;
+  }
+
+  function autoResizeTextarea() {
+    messageInput.style.height = "auto";
+    messageInput.style.height = `${Math.min(messageInput.scrollHeight, 180)}px`;
+  }
+
+  function resetConversationView() {
+    conversationHistory = [];
+    Array.from(messagesEl.querySelectorAll(".message")).forEach((node) => {
+      node.remove();
+    });
+    hideTypingIndicator();
+    showEmptyState();
+    messageInput.value = "";
+    autoResizeTextarea();
+    messageInput.focus();
+  }
+
+  function newChat() {
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+    setSendingState(false);
+    resetConversationView();
+  }
+
+  function stripEmoji(text) {
+    return String(text || "")
+      .replace(/\p{Extended_Pictographic}/gu, (match) =>
+        match === "\u00A9" || match === "\u00AE" || match === "\u2122" ? match : ""
+      )
+      .replace(/\p{Emoji_Modifier}/gu, "")
+      .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "")
+      .replace(/[\u{E0020}-\u{E007F}]/gu, "")
+      .replace(/[\uFE0E\uFE0F\u200D\u20E3]/g, "");
+  }
+
+  function cleanAssistantText(text) {
+    return stripEmoji(text).trim();
+  }
+
+  function toOpenAiMessages(history) {
+    return [
+      { role: "system", content: SYSTEM_INSTRUCTION },
+      ...history.map((turn) => ({
+        role: turn.role === "assistant" ? "assistant" : "user",
+        content: turn.content,
+      })),
+    ];
+  }
+
+  function toAnthropicMessages(history) {
+    const messages = [];
+    history.forEach((turn) => {
+      const role = turn.role === "assistant" ? "assistant" : "user";
+      if (messages.length === 0 && role !== "user") {
+        return;
+      }
+      const last = messages[messages.length - 1];
+      if (last && last.role === role) {
+        last.content = `${last.content}\n\n${turn.content}`;
+        return;
+      }
+      messages.push({ role, content: turn.content });
+    });
+    return messages;
+  }
+
+  function extractApiMessage(payload) {
+    if (!payload || typeof payload !== "object") {
+      return "";
+    }
+    if (typeof payload.error === "string") {
+      return payload.error;
+    }
+    return payload.error?.message || payload.message || payload.error?.code || "";
+  }
+
+  function extractOpenAiText(data) {
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content === "string") {
+      return content.trim();
+    }
+    if (Array.isArray(content)) {
+      return content
+        .map((part) => (typeof part === "string" ? part : typeof part?.text === "string" ? part.text : ""))
+        .join("")
+        .trim();
+    }
+    return "";
+  }
+
+  function extractClaudeText(data) {
+    const blocks = data?.content;
+    if (!Array.isArray(blocks)) {
+      return "";
+    }
+    return blocks
+      .map((block) => (block?.type === "text" && typeof block.text === "string" ? block.text : ""))
+      .join("")
+      .trim();
+  }
+
+  function friendlyHttpError(status, payload) {
+    const apiMessage = extractApiMessage(payload);
+    if (status === 401) {
+      return apiMessage
+        ? `Unauthorized (401): ${apiMessage}`
+        : "Unauthorized (401). The API key is missing or invalid for this provider.";
+    }
+    if (status === 403) {
+      return apiMessage
+        ? `Forbidden (403): ${apiMessage}`
+        : "Forbidden (403). This key or endpoint refused the request.";
+    }
+    if (status === 429) {
+      return apiMessage
+        ? `Rate limited (429): ${apiMessage}`
+        : "The provider rate-limited this request. Wait a moment and try again.";
+    }
+    if (apiMessage) {
+      return `The request failed (${status}): ${apiMessage}`;
+    }
+    return `The request failed with status ${status}. Please try again.`;
+  }
+
+  function networkErrorMessage() {
+    return "Could not reach the provider. Check your connection. A browser may block the request with CORS, and opening index.html from file:// or a local page can also cause this.";
+  }
+
+  async function parseJsonSafe(response) {
+    try {
+      return await response.json();
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  async function postJson(url, headers, body) {
+    abortController = new AbortController();
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: abortController.signal,
+    });
+    const payload = await parseJsonSafe(response);
+    return { response, payload };
+  }
+
+  async function requestOpenAiCompatible(provider, apiKey, history) {
+    const { response, payload } = await postJson(
+      provider.url,
+      {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      {
+        model: provider.model,
+        messages: toOpenAiMessages(history),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(friendlyHttpError(response.status, payload));
+    }
+
+    const text = cleanAssistantText(extractOpenAiText(payload));
+    if (!text) {
+      throw new Error(`${provider.label} returned an empty response. Please try again.`);
+    }
+    return text;
+  }
+
+  async function requestClaude(provider, apiKey, history) {
+    const { response, payload } = await postJson(
+      provider.url,
+      {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      {
+        model: provider.model,
+        max_tokens: 4096,
+        system: SYSTEM_INSTRUCTION,
+        messages: toAnthropicMessages(history),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(friendlyHttpError(response.status, payload));
+    }
+
+    const text = cleanAssistantText(extractClaudeText(payload));
+    if (!text) {
+      throw new Error("Claude returned an empty response. Please try again.");
+    }
+    return text;
+  }
+
+  async function requestAssistantReply(provider, apiKey, history) {
+    if (provider.kind === "anthropic") {
+      return requestClaude(provider, apiKey, history);
+    }
+    return requestOpenAiCompatible(provider, apiKey, history);
+  }
+
+  async function sendMessage() {
+    if (isSending) {
+      return;
+    }
+
+    const text = messageInput.value.trim();
+    if (!text) {
+      return;
+    }
+
+    const apiKey = currentApiKey();
+    const provider = detectProvider(apiKey);
+    if (!provider) {
+      appendErrorMessage(keyErrorMessage(apiKey));
+      return;
+    }
+
+    appendUserMessage(text);
+    conversationHistory.push({
+      role: "user",
+      content: text,
+    });
+
+    messageInput.value = "";
+    autoResizeTextarea();
+    setSendingState(true);
+    showTypingIndicator();
+
+    try {
+      const reply = await requestAssistantReply(provider, apiKey, conversationHistory);
+      hideTypingIndicator();
+      conversationHistory.push({
+        role: "assistant",
+        content: reply,
+      });
+      appendModelMessage(reply);
+    } catch (error) {
+      hideTypingIndicator();
+      conversationHistory.pop();
+      if (error && error.name === "AbortError") {
+        return;
+      }
+      const message =
+        error && error.name === "TypeError"
+          ? networkErrorMessage()
+          : error && error.message
+            ? error.message
+            : networkErrorMessage();
+      appendErrorMessage(message);
+    } finally {
+      abortController = null;
+      setSendingState(false);
+      messageInput.focus();
+    }
+  }
+
+  const homeView = document.getElementById("home-view");
+  const chatView = document.getElementById("chat-view");
+  const chatLogo = document.getElementById("chat-logo");
+  const providerTabs = document.getElementById("provider-tabs");
+  const providerFilename = document.getElementById("provider-filename");
+  const providerCode = document.getElementById("provider-code");
+  const TAB_ORDER = ["openai", "groq", "gemini", "claude", "openrouter", "xai"];
+
+  function providerById(id) {
+    return PROVIDERS.find((provider) => provider.id === id) || null;
+  }
+
+  function providerSnippet(provider) {
+    if (provider.kind === "anthropic") {
+      return [
+        "prefix: " + provider.prefix,
+        "endpoint: " + provider.url,
+        "default_model: " + provider.model,
+        "",
+        "fetch(\"" + provider.url + "\", {",
+        "  method: \"POST\",",
+        "  headers: {",
+        "    \"x-api-key\": key,",
+        "    \"anthropic-version\": \"2023-06-01\"",
+        "  },",
+        "  body: JSON.stringify({",
+        "    model: \"" + provider.model + "\",",
+        "    system: SYSTEM_INSTRUCTION,",
+        "    messages",
+        "  })",
+        "})",
+      ].join("\n");
+    }
+    return [
+      "prefix: " + provider.prefix,
+      "endpoint: " + provider.url,
+      "default_model: " + provider.model,
+      "",
+      "fetch(\"" + provider.url + "\", {",
+      "  method: \"POST\",",
+      "  headers: { Authorization: \"Bearer \" + key },",
+      "  body: JSON.stringify({",
+      "    model: \"" + provider.model + "\",",
+      "    messages",
+      "  })",
+      "})",
+    ].join("\n");
+  }
+
+  function showProvider(id) {
+    const provider = providerById(id);
+    if (!provider || !providerTabs || !providerFilename || !providerCode) {
+      return;
+    }
+    providerTabs.querySelectorAll(".provider-tab").forEach((tab) => {
+      const active = tab.dataset.provider === provider.id;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    providerFilename.textContent = provider.id + ".config.json";
+    providerCode.textContent = providerSnippet(provider);
+  }
+
+  function renderProviderTabs() {
+    if (!providerTabs) {
+      return;
+    }
+    providerTabs.innerHTML = "";
+    TAB_ORDER.forEach((id) => {
+      const provider = providerById(id);
+      if (!provider) {
+        return;
+      }
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "provider-tab";
+      tab.dataset.provider = provider.id;
+      tab.setAttribute("role", "tab");
+      const cursor = document.createElement("span");
+      cursor.className = "tab-cursor";
+      cursor.setAttribute("aria-hidden", "true");
+      tab.appendChild(cursor);
+      tab.appendChild(document.createTextNode(provider.label + " " + provider.prefix));
+      tab.addEventListener("click", () => showProvider(provider.id));
+      providerTabs.appendChild(tab);
+    });
+    showProvider("openai");
+  }
+
+  function openTerminal() {
+    homeView.classList.add("hidden");
+    chatView.classList.remove("hidden");
+    if (!apiKeyInput.value.trim()) {
+      apiKeyInput.focus();
+    } else {
+      messageInput.focus();
+    }
+  }
+
+  function showHome() {
+    chatView.classList.add("hidden");
+    homeView.classList.remove("hidden");
+  }
+
+  document.querySelectorAll(".js-open-terminal").forEach((button) => {
+    button.addEventListener("click", openTerminal);
+  });
+  if (chatLogo) {
+    chatLogo.addEventListener("click", showHome);
+  }
+  document.querySelectorAll(".js-provider-jump").forEach((button) => {
+    button.addEventListener("click", () => {
+      showProvider(button.dataset.provider);
+      const section = document.getElementById("providers");
+      if (section) {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  });
+  renderProviderTabs();
+
+  saveKeyBtn.addEventListener("click", saveApiKey);
+  newChatBtn.addEventListener("click", newChat);
+
+  composerForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    sendMessage();
+  });
+
+  messageInput.addEventListener("input", autoResizeTextarea);
+
+  messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  clearObsoleteSettings();
+  restoreApiKey();
+  autoResizeTextarea();
+})();

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+</head>
+<body>
+  <div id="home-view">
+    <header class="home-nav">
+      <a class="brand" href="#home-view">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">AI Terminal</span>
+      </a>
+      <nav class="home-links" aria-label="Home">
+        <a href="#features">Features</a>
+        <a href="#providers">Providers</a>
+        <a href="#security">Security</a>
+      </nav>
+      <button type="button" class="btn btn-accent js-open-terminal">[Open Terminal]</button>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pixel-dot" aria-hidden="true"></span> BYOK // ZERO-CONFIG v1.0</p>
+          <h1>One key, every model.</h1>
+          <p class="hero-sub">A zero-config, client-side AI terminal. Paste any API key and start building immediately.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-accent js-open-terminal">[Open Terminal]</button>
+            <a class="btn btn-secondary" href="#providers">[Supported Keys]</a>
+          </div>
+        </div>
+        <aside class="privacy-card" id="privacy-spec">
+          <p class="card-kicker">// PRIVACY SPEC</p>
+          <p>No backend server. No accounts. No tracking. Your API key is stored locally in your browser (localStorage) and never leaves your machine.</p>
+          <ul class="spec-list">
+            <li>BACKEND : NONE</li>
+            <li>STORAGE : LOCALSTORAGE</li>
+            <li>EMOJIS : FORBIDDEN</li>
+            <li>BUILD : ZERO-STEP HTML</li>
+          </ul>
+        </aside>
+      </section>
+
+      <section class="section" id="providers">
+        <p class="section-label">[01] AUTO-DETECTED PROVIDERS</p>
+        <div class="provider-split">
+          <div class="provider-tabs" id="provider-tabs" role="tablist" aria-label="Providers"></div>
+          <div class="provider-window">
+            <div class="window-bar">
+              <span class="win-sq win-orange" aria-hidden="true"></span>
+              <span class="win-sq win-gray" aria-hidden="true"></span>
+              <span class="win-sq win-cream" aria-hidden="true"></span>
+              <span id="provider-filename">openai.config.json</span>
+            </div>
+            <pre id="provider-code" class="provider-code"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <p class="section-label">[02] FEATURES</p>
+        <div class="card-grid">
+          <article class="info-card">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[01] ZERO-CONFIG DETECTION</h2>
+            <p>Automatically routes requests and picks a valid default model strictly from your API key prefix.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[02] CLIENT-SIDE ONLY</h2>
+            <p>Runs purely in the browser via direct fetch() calls. Zero backend maintenance, zero server costs.</p>
+          </article>
+          <article class="info-card" id="no-emoji-rule">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[03] STRICT NO-EMOJI MODE</h2>
+            <p>Enforces clean developer output with monospace markdown, ASCII formatting, and dark terminal code blocks.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="security">
+        <p class="section-label">[03] SECURITY</p>
+        <div class="card-grid">
+          <article class="info-card">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[01] LOCAL KEY STORAGE</h2>
+            <p>The API key is saved only in this browser under localStorage api_key. It is not written to a server.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[02] NO ACCOUNT OR TRACKING</h2>
+            <p>There is no login, no analytics, and no backend that can see the key or the conversation.</p>
+          </article>
+          <article class="info-card">
+            <span class="card-square" aria-hidden="true"></span>
+            <h2>[03] DIRECT PROVIDER CALLS</h2>
+            <p>The browser sends the key only to the detected provider endpoint for that request.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="home-footer">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <span class="brand-mark brand-mark-sm" aria-hidden="true"></span>
+          <p class="footer-title">AI TERMINAL // BYOK v1.0</p>
+          <p>Client-side terminal. The key stays in this browser.</p>
+        </div>
+        <div>
+          <p class="footer-heading">Product</p>
+          <button type="button" class="footer-link js-open-terminal">Open Terminal</button>
+          <a href="#features">Features</a>
+        </div>
+        <div>
+          <p class="footer-heading">Providers</p>
+          <button type="button" class="footer-link js-provider-jump" data-provider="openai">OpenAI</button>
+          <button type="button" class="footer-link js-provider-jump" data-provider="groq">Groq</button>
+          <button type="button" class="footer-link js-provider-jump" data-provider="gemini">Gemini</button>
+          <button type="button" class="footer-link js-provider-jump" data-provider="claude">Claude</button>
+        </div>
+        <div>
+          <p class="footer-heading">Docs</p>
+          <a href="#privacy-spec">Privacy Spec</a>
+          <a href="#no-emoji-rule">No-Emoji Rule</a>
+        </div>
+      </div>
+      <p class="copyright">© 2026 AI TERMINAL — PURE CLIENT-SIDE SOFTWARE.</p>
+    </footer>
+  </div>
+
+  <div id="chat-view" class="hidden">
+    <header class="chat-header">
+      <button type="button" class="brand brand-button" id="chat-logo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>
+          <span class="brand-name">AI Terminal</span>
+          <span class="brand-sub">BYOK v1.0</span>
+        </span>
+      </button>
+      <div class="header-controls">
+        <label class="sr-only" for="api-key-input">API key</label>
+        <input
+          id="api-key-input"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="PASTE API KEY"
+        />
+        <span id="provider-badge" class="status-pill" hidden>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="provider-badge-text">INACTIVE</span>
+        </span>
+        <button type="button" id="save-key-btn" class="btn btn-accent">[Save]</button>
+        <span id="save-badge" class="save-badge" hidden>[Saved]</span>
+        <button type="button" id="new-chat-btn" class="btn btn-secondary">[New Chat]</button>
+      </div>
+      <p class="key-note">Your API key is stored locally in your browser and never sent to any third-party server.</p>
+    </header>
+
+    <main class="chat" id="chat">
+      <section id="messages" class="messages" aria-live="polite" aria-relevant="additions">
+        <div id="empty-state" class="empty-state">
+          <h2>Ready to build.</h2>
+          <p>Paste any API key above to initialize the session.</p>
+          <div class="prefix-chips" aria-label="Recognized key prefixes">
+            <span>SK-</span>
+            <span>GSK_</span>
+            <span>AIZA</span>
+            <span>SK-ANT-</span>
+            <span>SK-OR-</span>
+            <span>XAI-</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="composer">
+      <form id="composer-form" class="composer-form" autocomplete="off">
+        <span class="composer-prefix" aria-hidden="true">&gt;</span>
+        <label class="sr-only" for="message-input">Prompt</label>
+        <textarea
+          id="message-input"
+          rows="1"
+          placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
+        ></textarea>
+        <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
+      </form>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
