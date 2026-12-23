@@ -2670,3 +2670,181 @@ select:focus-visible {
   color: #52525b;
   cursor: pointer;
 }
+
+.sidebar-account {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.account-trigger {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 9px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-modal,
+.account-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.auth-card,
+.account-card {
+  width: min(420px, 100%);
+  max-height: min(90vh, 680px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.auth-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-tab {
+  min-height: 34px;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.auth-tab.is-active {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.auth-form > label,
+.auth-field > label {
+  display: block;
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-canvas);
+  color: var(--ink);
+}
+
+.auth-form input:focus {
+  border-color: var(--line-strong);
+}
+
+.auth-error {
+  margin: 12px 0 0;
+  color: #f87171;
+  font-size: 12px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.auth-demo-note,
+.auth-privacy-note {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.auth-privacy-note {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.account-details {
+  margin: 0;
+}
+
+.account-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-details dt {
+  color: var(--muted);
+}
+
+.account-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.btn-danger-muted {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #3f2428;
+  background: transparent;
+  color: #d88a8a;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.btn-danger-muted:hover {
+  background: #211719;
+  color: #f0a3a3;
+}
+
+.delete-confirmation {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.delete-confirmation p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -92,10 +92,33 @@ const IS_DEMO = true;
   const settingsModal = document.getElementById("settings-modal");
   const openSettingsBtn = document.getElementById("open-settings-btn");
   const closeSettingsBtn = document.getElementById("close-settings-btn");
+  const accountTrigger = document.getElementById("account-trigger");
+  const authModal = document.getElementById("auth-modal");
+  const authTitle = document.getElementById("auth-title");
+  const authForm = document.getElementById("auth-form");
+  const authEmail = document.getElementById("auth-email");
+  const authPassword = document.getElementById("auth-password");
+  const authConfirmPassword = document.getElementById("auth-confirm-password");
+  const confirmPasswordField = document.getElementById("confirm-password-field");
+  const authError = document.getElementById("auth-error");
+  const authSubmitBtn = document.getElementById("auth-submit-btn");
+  const signInTab = document.getElementById("sign-in-tab");
+  const signUpTab = document.getElementById("sign-up-tab");
+  const closeAuthBtn = document.getElementById("close-auth-btn");
+  const accountModal = document.getElementById("account-modal");
+  const accountEmail = document.getElementById("account-email");
+  const accountJoined = document.getElementById("account-joined");
+  const closeAccountBtn = document.getElementById("close-account-btn");
+  const signOutBtn = document.getElementById("sign-out-btn");
+  const deleteAccountBtn = document.getElementById("delete-account-btn");
+  const deleteConfirmation = document.getElementById("delete-confirmation");
+  const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
+  const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
   const activeChatTitle = document.getElementById("chat-logo");
   const sidebarToggle = document.getElementById("sidebar-toggle");
   const demoNotice = document.getElementById("demo-notice");
   const CHAT_STORAGE_KEY = "ai_terminal_chats";
+  const MOCK_USER_STORAGE_KEY = "api_terminal_mock_user";
 
   let conversationHistory = [];
   let chats = [];
@@ -107,6 +130,8 @@ const IS_DEMO = true;
   let abortController = null;
   let saveBadgeTimer = null;
   let toastTimer = null;
+  let mockUser = null;
+  let authMode = "sign-in";
 
   function clearObsoleteSettings() {
     localStorage.removeItem("base_url");
@@ -1460,6 +1485,152 @@ const IS_DEMO = true;
     openSettingsBtn.focus();
   }
 
+  function readMockUser() {
+    const stored = localStorage.getItem(MOCK_USER_STORAGE_KEY);
+    if (!stored) {
+      return null;
+    }
+    const user = JSON.parse(stored);
+    if (!user || typeof user.email !== "string" || typeof user.joinedAt !== "string" ||
+      !Number.isFinite(Date.parse(user.joinedAt))) {
+      throw new Error("The saved local profile is invalid. Delete it and create a new demo account.");
+    }
+    return user;
+  }
+
+  function renderAccountTrigger() {
+    if (!mockUser) {
+      accountTrigger.textContent = "Sign in";
+      accountTrigger.title = "Sign in to a local demo profile";
+      accountTrigger.setAttribute("aria-label", "Sign in");
+      return;
+    }
+    accountTrigger.textContent = mockUser.email;
+    accountTrigger.title = mockUser.email;
+    accountTrigger.setAttribute("aria-label", `Account for ${mockUser.email}`);
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const isSignUp = mode === "sign-up";
+    authTitle.textContent = isSignUp ? "Create account" : "Sign in";
+    authSubmitBtn.textContent = isSignUp ? "Create account" : "Sign in";
+    authPassword.autocomplete = isSignUp ? "new-password" : "current-password";
+    confirmPasswordField.classList.toggle("hidden", !isSignUp);
+    authConfirmPassword.required = isSignUp;
+    signInTab.classList.toggle("is-active", !isSignUp);
+    signInTab.setAttribute("aria-selected", String(!isSignUp));
+    signInTab.tabIndex = isSignUp ? -1 : 0;
+    signUpTab.classList.toggle("is-active", isSignUp);
+    signUpTab.setAttribute("aria-selected", String(isSignUp));
+    signUpTab.tabIndex = isSignUp ? 0 : -1;
+    authError.classList.add("hidden");
+    authError.textContent = "";
+  }
+
+  function openAuthModal() {
+    setAuthMode("sign-in");
+    authForm.reset();
+    authModal.classList.remove("hidden");
+    authEmail.focus();
+  }
+
+  function closeAuthModal() {
+    authModal.classList.add("hidden");
+    accountTrigger.focus();
+  }
+
+  function openAccountModal() {
+    if (!mockUser) {
+      openAuthModal();
+      return;
+    }
+    accountEmail.textContent = mockUser.email;
+    accountJoined.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
+      .format(new Date(mockUser.joinedAt));
+    deleteConfirmation.classList.add("hidden");
+    accountModal.classList.remove("hidden");
+    closeAccountBtn.focus();
+  }
+
+  function closeAccountModal() {
+    accountModal.classList.add("hidden");
+    accountTrigger.focus();
+  }
+
+  function showAuthError(message) {
+    authError.textContent = message;
+    authError.classList.remove("hidden");
+  }
+
+  // Supabase Auth placeholder: replace with signInWithPassword when real auth is added.
+  async function signInWithEmail(email, password) {
+    if (!email || !password) {
+      throw new Error("Enter an email and password.");
+    }
+    const user = { email, joinedAt: new Date().toISOString() };
+    localStorage.setItem(MOCK_USER_STORAGE_KEY, JSON.stringify(user));
+    mockUser = user;
+    return mockUser;
+  }
+
+  // Supabase Auth placeholder: replace with signUp when real auth is added.
+  async function signUpWithEmail(email, password) {
+    if (!email || !password) {
+      throw new Error("Enter an email and password.");
+    }
+    const user = { email, joinedAt: new Date().toISOString() };
+    localStorage.setItem(MOCK_USER_STORAGE_KEY, JSON.stringify(user));
+    mockUser = user;
+    return mockUser;
+  }
+
+  // Supabase Auth placeholder: replace with signOut when real auth is added.
+  async function signOutUser() {
+    localStorage.removeItem(MOCK_USER_STORAGE_KEY);
+    mockUser = null;
+  }
+
+  // Supabase Auth placeholder: replace with account deletion when real auth is added.
+  async function deleteCurrentAccount() {
+    localStorage.removeItem(MOCK_USER_STORAGE_KEY);
+    mockUser = null;
+  }
+
+  async function submitAuthForm(event) {
+    event.preventDefault();
+    authError.classList.add("hidden");
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    if (!authEmail.validity.valid) {
+      showAuthError("Enter a valid email address.");
+      authEmail.focus();
+      return;
+    }
+    if (password.length < 8) {
+      showAuthError("Password must be at least 8 characters.");
+      authPassword.focus();
+      return;
+    }
+    if (authMode === "sign-up" && password !== authConfirmPassword.value) {
+      showAuthError("Passwords do not match.");
+      authConfirmPassword.focus();
+      return;
+    }
+    try {
+      if (authMode === "sign-up") {
+        await signUpWithEmail(email, password);
+      } else {
+        await signInWithEmail(email, password);
+      }
+      renderAccountTrigger();
+      authForm.reset();
+      closeAuthModal();
+    } catch (error) {
+      showAuthError(error instanceof Error ? error.message : "Could not save the local demo profile.");
+    }
+  }
+
   function closeVerifyModal() {
     if (verifyModal) {
       verifyModal.classList.add("hidden");
@@ -1590,6 +1761,52 @@ const IS_DEMO = true;
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !settingsModal.classList.contains("hidden")) {
       closeSettings();
+    } else if (event.key === "Escape" && !authModal.classList.contains("hidden")) {
+      closeAuthModal();
+    } else if (event.key === "Escape" && !accountModal.classList.contains("hidden")) {
+      closeAccountModal();
+    }
+  });
+  accountTrigger.addEventListener("click", openAccountModal);
+  closeAuthBtn.addEventListener("click", closeAuthModal);
+  authModal.addEventListener("click", (event) => {
+    if (event.target === authModal) {
+      closeAuthModal();
+    }
+  });
+  signInTab.addEventListener("click", () => setAuthMode("sign-in"));
+  signUpTab.addEventListener("click", () => setAuthMode("sign-up"));
+  authForm.addEventListener("submit", submitAuthForm);
+  closeAccountBtn.addEventListener("click", closeAccountModal);
+  accountModal.addEventListener("click", (event) => {
+    if (event.target === accountModal) {
+      closeAccountModal();
+    }
+  });
+  signOutBtn.addEventListener("click", async () => {
+    try {
+      await signOutUser();
+      renderAccountTrigger();
+      closeAccountModal();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not sign out.");
+    }
+  });
+  deleteAccountBtn.addEventListener("click", () => {
+    deleteConfirmation.classList.remove("hidden");
+    cancelDeleteBtn.focus();
+  });
+  cancelDeleteBtn.addEventListener("click", () => {
+    deleteConfirmation.classList.add("hidden");
+    deleteAccountBtn.focus();
+  });
+  confirmDeleteBtn.addEventListener("click", async () => {
+    try {
+      await deleteCurrentAccount();
+      renderAccountTrigger();
+      closeAccountModal();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not delete the local demo profile.");
     }
   });
   modelSelect.addEventListener("change", updateComposerProvider);
@@ -1644,6 +1861,12 @@ const IS_DEMO = true;
   });
 
   clearObsoleteSettings();
+  try {
+    mockUser = readMockUser();
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : "Could not read the local demo profile.");
+  }
+  renderAccountTrigger();
   restoreApiKey();
   chats = readSavedChats();
   demoNotice.hidden = !IS_DEMO;
