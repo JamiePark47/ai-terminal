@@ -2774,6 +2774,10 @@ select:focus-visible {
   font-size: 12px;
 }
 
+.auth-error.is-success {
+  color: var(--muted);
+}
+
 .auth-submit {
   width: 100%;
   margin-top: 16px;
@@ -2837,14 +2841,14 @@ select:focus-visible {
   color: #f0a3a3;
 }
 
-.delete-confirmation {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+.btn-danger-muted:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.delete-confirmation p {
-  margin: 0;
+.account-note {
+  margin: 10px 0 0;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.5;
 }

@@ -110,15 +110,15 @@ const IS_DEMO = true;
   const accountJoined = document.getElementById("account-joined");
   const closeAccountBtn = document.getElementById("close-account-btn");
   const signOutBtn = document.getElementById("sign-out-btn");
-  const deleteAccountBtn = document.getElementById("delete-account-btn");
-  const deleteConfirmation = document.getElementById("delete-confirmation");
-  const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
-  const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
   const activeChatTitle = document.getElementById("chat-logo");
   const sidebarToggle = document.getElementById("sidebar-toggle");
   const demoNotice = document.getElementById("demo-notice");
   const CHAT_STORAGE_KEY = "ai_terminal_chats";
-  const MOCK_USER_STORAGE_KEY = "api_terminal_mock_user";
+  const SUPABASE_URL = "https://mxzfhsurjvzckqvuphsa.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_0U7nF4w6fHmXV-vQCV808g_19OpjM8V";
+  const supabaseClient = window.supabase?.createClient
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
 
   let conversationHistory = [];
   let chats = [];
@@ -130,7 +130,7 @@ const IS_DEMO = true;
   let abortController = null;
   let saveBadgeTimer = null;
   let toastTimer = null;
-  let mockUser = null;
+  let authUser = null;
   let authMode = "sign-in";
 
   function clearObsoleteSettings() {
@@ -1485,29 +1485,61 @@ const IS_DEMO = true;
     openSettingsBtn.focus();
   }
 
-  function readMockUser() {
-    const stored = localStorage.getItem(MOCK_USER_STORAGE_KEY);
-    if (!stored) {
-      return null;
-    }
-    const user = JSON.parse(stored);
-    if (!user || typeof user.email !== "string" || typeof user.joinedAt !== "string" ||
-      !Number.isFinite(Date.parse(user.joinedAt))) {
-      throw new Error("The saved local profile is invalid. Delete it and create a new demo account.");
-    }
-    return user;
-  }
-
   function renderAccountTrigger() {
-    if (!mockUser) {
+    if (!authUser) {
       accountTrigger.textContent = "Sign in";
-      accountTrigger.title = "Sign in to a local demo profile";
+      accountTrigger.title = "Sign in to your account";
       accountTrigger.setAttribute("aria-label", "Sign in");
       return;
     }
-    accountTrigger.textContent = mockUser.email;
-    accountTrigger.title = mockUser.email;
-    accountTrigger.setAttribute("aria-label", `Account for ${mockUser.email}`);
+    const email = authUser.email || "Account";
+    accountTrigger.textContent = email;
+    accountTrigger.title = email;
+    accountTrigger.setAttribute("aria-label", `Account for ${email}`);
+  }
+
+  function renderAccountDetails() {
+    if (!authUser) {
+      return;
+    }
+    accountEmail.textContent = authUser.email || "Unavailable";
+    const joinedAt = Date.parse(authUser.created_at || "");
+    accountJoined.textContent = Number.isFinite(joinedAt)
+      ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(joinedAt))
+      : "Unavailable";
+  }
+
+  function setAuthUser(user) {
+    authUser = user;
+    renderAccountTrigger();
+    if (!accountModal.classList.contains("hidden")) {
+      if (authUser) {
+        renderAccountDetails();
+      } else {
+        accountModal.classList.add("hidden");
+      }
+    }
+  }
+
+  function requireSupabaseClient() {
+    if (!supabaseClient) {
+      throw new Error("Authentication is unavailable because the Supabase client could not be loaded.");
+    }
+    return supabaseClient;
+  }
+
+  async function initializeAuth() {
+    if (!supabaseClient) {
+      return;
+    }
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user || null);
+    });
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) {
+      throw error;
+    }
+    setAuthUser(data.session?.user || null);
   }
 
   function setAuthMode(mode) {
@@ -1524,6 +1556,7 @@ const IS_DEMO = true;
     signUpTab.classList.toggle("is-active", isSignUp);
     signUpTab.setAttribute("aria-selected", String(isSignUp));
     signUpTab.tabIndex = isSignUp ? 0 : -1;
+    authError.classList.remove("is-success");
     authError.classList.add("hidden");
     authError.textContent = "";
   }
@@ -1541,14 +1574,11 @@ const IS_DEMO = true;
   }
 
   function openAccountModal() {
-    if (!mockUser) {
+    if (!authUser) {
       openAuthModal();
       return;
     }
-    accountEmail.textContent = mockUser.email;
-    accountJoined.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
-      .format(new Date(mockUser.joinedAt));
-    deleteConfirmation.classList.add("hidden");
+    renderAccountDetails();
     accountModal.classList.remove("hidden");
     closeAccountBtn.focus();
   }
@@ -1560,41 +1590,40 @@ const IS_DEMO = true;
 
   function showAuthError(message) {
     authError.textContent = message;
+    authError.classList.remove("is-success");
     authError.classList.remove("hidden");
   }
 
-  // Supabase Auth placeholder: replace with signInWithPassword when real auth is added.
   async function signInWithEmail(email, password) {
     if (!email || !password) {
       throw new Error("Enter an email and password.");
     }
-    const user = { email, joinedAt: new Date().toISOString() };
-    localStorage.setItem(MOCK_USER_STORAGE_KEY, JSON.stringify(user));
-    mockUser = user;
-    return mockUser;
+    const { data, error } = await requireSupabaseClient().auth.signInWithPassword({ email, password });
+    if (error) {
+      throw error;
+    }
+    setAuthUser(data.user);
+    return data.user;
   }
 
-  // Supabase Auth placeholder: replace with signUp when real auth is added.
   async function signUpWithEmail(email, password) {
     if (!email || !password) {
       throw new Error("Enter an email and password.");
     }
-    const user = { email, joinedAt: new Date().toISOString() };
-    localStorage.setItem(MOCK_USER_STORAGE_KEY, JSON.stringify(user));
-    mockUser = user;
-    return mockUser;
+    const { data, error } = await requireSupabaseClient().auth.signUp({ email, password });
+    if (error) {
+      throw error;
+    }
+    setAuthUser(data.session?.user || null);
+    return data;
   }
 
-  // Supabase Auth placeholder: replace with signOut when real auth is added.
   async function signOutUser() {
-    localStorage.removeItem(MOCK_USER_STORAGE_KEY);
-    mockUser = null;
-  }
-
-  // Supabase Auth placeholder: replace with account deletion when real auth is added.
-  async function deleteCurrentAccount() {
-    localStorage.removeItem(MOCK_USER_STORAGE_KEY);
-    mockUser = null;
+    const { error } = await requireSupabaseClient().auth.signOut();
+    if (error) {
+      throw error;
+    }
+    setAuthUser(null);
   }
 
   async function submitAuthForm(event) {
@@ -1619,15 +1648,20 @@ const IS_DEMO = true;
     }
     try {
       if (authMode === "sign-up") {
-        await signUpWithEmail(email, password);
+        const data = await signUpWithEmail(email, password);
+        if (!data.session) {
+          authForm.reset();
+          showAuthError("Account created. Check your email to confirm your address, then sign in.");
+          authError.classList.add("is-success");
+          return;
+        }
       } else {
         await signInWithEmail(email, password);
       }
-      renderAccountTrigger();
       authForm.reset();
       closeAuthModal();
     } catch (error) {
-      showAuthError(error instanceof Error ? error.message : "Could not save the local demo profile.");
+      showAuthError(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     }
   }
 
@@ -1786,27 +1820,9 @@ const IS_DEMO = true;
   signOutBtn.addEventListener("click", async () => {
     try {
       await signOutUser();
-      renderAccountTrigger();
       closeAccountModal();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Could not sign out.");
-    }
-  });
-  deleteAccountBtn.addEventListener("click", () => {
-    deleteConfirmation.classList.remove("hidden");
-    cancelDeleteBtn.focus();
-  });
-  cancelDeleteBtn.addEventListener("click", () => {
-    deleteConfirmation.classList.add("hidden");
-    deleteAccountBtn.focus();
-  });
-  confirmDeleteBtn.addEventListener("click", async () => {
-    try {
-      await deleteCurrentAccount();
-      renderAccountTrigger();
-      closeAccountModal();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Could not delete the local demo profile.");
     }
   });
   modelSelect.addEventListener("change", updateComposerProvider);
@@ -1861,12 +1877,11 @@ const IS_DEMO = true;
   });
 
   clearObsoleteSettings();
-  try {
-    mockUser = readMockUser();
-  } catch (error) {
-    showToast(error instanceof Error ? error.message : "Could not read the local demo profile.");
-  }
   renderAccountTrigger();
+  initializeAuth().catch((error) => {
+    showToast(error instanceof Error ? `Could not restore your Supabase session: ${error.message}` :
+      "Could not restore your Supabase session.");
+  });
   restoreApiKey();
   chats = readSavedChats();
   demoNotice.hidden = !IS_DEMO;
