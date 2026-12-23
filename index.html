@@ -37,7 +37,7 @@
         </div>
         <aside class="privacy-card" id="privacy-spec">
           <p class="card-kicker">Privacy</p>
-          <p>No backend server. No accounts. No tracking. Your API key is stored locally in your browser (localStorage) and never leaves your machine.</p>
+          <p>No backend server. Local mock profile only. No tracking. Your API key is stored locally in your browser (localStorage) and never leaves your machine.</p>
           <ul class="spec-list">
             <li>Backend: none</li>
             <li>Storage: local browser</li>
@@ -94,8 +94,8 @@
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>No account or tracking</h2>
-            <p>There is no login, no analytics, and no backend that can see the key or the conversation.</p>
+            <h2>Local-only auth demo</h2>
+            <p>Sign-in is a local mock for this demo. No account credentials or profile data are sent to a server.</p>
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
@@ -151,6 +151,9 @@
           <button type="button" id="export-chats-btn" class="btn btn-secondary">Export</button>
           <button type="button" id="import-chats-btn" class="btn btn-secondary">Import</button>
           <input id="import-chats-input" class="hidden" type="file" accept="application/json,.json" aria-label="Import chat backup" />
+        </div>
+        <div class="sidebar-account">
+          <button type="button" id="account-trigger" class="btn btn-secondary account-trigger">Sign in</button>
         </div>
       </aside>
       <main class="chat" id="chat">
@@ -228,6 +231,57 @@
       <div class="settings-actions">
         <span id="save-badge" class="save-badge" hidden>Saved</span>
         <button type="button" id="save-key-btn" class="btn btn-accent">Save</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="auth-modal" class="auth-modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-privacy-note">
+    <section class="auth-card">
+      <div class="auth-heading">
+        <h2 id="auth-title">Sign in</h2>
+        <button type="button" id="close-auth-btn" class="btn btn-secondary" aria-label="Close authentication">Close</button>
+      </div>
+      <div class="auth-tabs" role="tablist" aria-label="Authentication">
+        <button type="button" id="sign-in-tab" class="auth-tab is-active" role="tab" aria-selected="true" aria-controls="auth-form">Sign in</button>
+        <button type="button" id="sign-up-tab" class="auth-tab" role="tab" aria-selected="false" aria-controls="auth-form" tabindex="-1">Create account</button>
+      </div>
+      <form id="auth-form" class="auth-form" novalidate>
+        <label for="auth-email">Email</label>
+        <input id="auth-email" type="email" autocomplete="email" required />
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required />
+        <div id="confirm-password-field" class="auth-field hidden">
+          <label for="auth-confirm-password">Confirm password</label>
+          <input id="auth-confirm-password" type="password" autocomplete="new-password" minlength="8" />
+        </div>
+        <p id="auth-error" class="auth-error hidden" role="alert"></p>
+        <button type="submit" id="auth-submit-btn" class="btn btn-accent auth-submit">Sign in</button>
+      </form>
+      <p class="auth-demo-note">Demo only — authentication is local and is not connected to a real account service.</p>
+      <p id="auth-privacy-note" class="auth-privacy-note">Account is used only for profile &amp; access management. Your AI API keys and chat history remain stored locally on your device.</p>
+    </section>
+  </div>
+
+  <div id="account-modal" class="account-modal hidden" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <section class="account-card">
+      <div class="auth-heading">
+        <h2 id="account-title">Account</h2>
+        <button type="button" id="close-account-btn" class="btn btn-secondary" aria-label="Close account">Close</button>
+      </div>
+      <dl class="account-details">
+        <div><dt>Email</dt><dd id="account-email"></dd></div>
+        <div><dt>Joined</dt><dd id="account-joined"></dd></div>
+      </dl>
+      <div class="account-actions">
+        <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
+        <button type="button" id="delete-account-btn" class="btn btn-danger-muted">Delete account</button>
+      </div>
+      <div id="delete-confirmation" class="delete-confirmation hidden" role="group" aria-labelledby="delete-confirmation-title">
+        <p id="delete-confirmation-title">Delete this local demo profile? This cannot be undone.</p>
+        <div class="account-actions">
+          <button type="button" id="cancel-delete-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="confirm-delete-btn" class="btn btn-danger-muted">Confirm delete</button>
+        </div>
       </div>
     </section>
   </div>
