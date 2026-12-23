@@ -62,6 +62,10 @@
   const providerBadge = document.getElementById("provider-badge");
   const providerBadgeText = document.getElementById("provider-badge-text");
   const newChatBtn = document.getElementById("new-chat-btn");
+  const chatList = document.getElementById("chat-list");
+  const exportChatsBtn = document.getElementById("export-chats-btn");
+  const importChatsBtn = document.getElementById("import-chats-btn");
+  const importChatsInput = document.getElementById("import-chats-input");
   const messagesEl = document.getElementById("messages");
   const emptyState = document.getElementById("empty-state");
   const composerForm = document.getElementById("composer-form");
@@ -74,8 +78,12 @@
   const removeImageBtn = document.getElementById("remove-image-btn");
   const composerError = document.getElementById("composer-error");
   const toastEl = document.getElementById("toast");
+  const CHAT_STORAGE_KEY = "ai_terminal_chats";
 
   let conversationHistory = [];
+  let chats = [];
+  let activeChatId = null;
+  let historyLoadError = "";
   let selectedImage = null;
   let isReadingImage = false;
   let isSending = false;
@@ -281,6 +289,7 @@
     removeImageBtn.disabled = isSending || isReadingImage;
     sendBtn.disabled = isSending || isReadingImage;
     newChatBtn.disabled = isSending || isReadingImage;
+    renderChatList();
   }
 
   function renderMarkdown(text) {
@@ -449,13 +458,240 @@
     messageInput.focus();
   }
 
-  function newChat() {
-    if (abortController) {
-      abortController.abort();
-      abortController = null;
+  function createChatId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
     }
-    setSendingState(false);
+    return `chat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function isValidChatMessage(message) {
+    if (!message || typeof message !== "object" || Array.isArray(message)) {
+      return false;
+    }
+    if (!["user", "assistant"].includes(message.role) || typeof message.content !== "string") {
+      return false;
+    }
+    if (message.image === undefined && message.mimeType === undefined) {
+      return true;
+    }
+    if (message.role !== "user" || typeof message.image !== "string" || !IMAGE_MIME_TYPES.includes(message.mimeType)) {
+      return false;
+    }
+    return message.image.startsWith(`data:${message.mimeType};base64,`) &&
+      /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(message.image);
+  }
+
+  function validateChatList(value) {
+    if (!Array.isArray(value)) {
+      throw new Error("Backup must contain an array of chats.");
+    }
+    return value.map((chat) => {
+      if (
+        !chat ||
+        typeof chat !== "object" ||
+        Array.isArray(chat) ||
+        typeof chat.id !== "string" ||
+        !chat.id.trim() ||
+        typeof chat.title !== "string" ||
+        typeof chat.updatedAt !== "string" ||
+        !Number.isFinite(Date.parse(chat.updatedAt)) ||
+        !Array.isArray(chat.messages) ||
+        !chat.messages.every(isValidChatMessage)
+      ) {
+        throw new Error("Backup contains an invalid chat or message.");
+      }
+      return {
+        id: chat.id,
+        title: chat.title.slice(0, 160),
+        updatedAt: chat.updatedAt,
+        messages: chat.messages.map((message) => ({
+          role: message.role,
+          content: message.content,
+          ...(message.image ? { image: message.image, mimeType: message.mimeType } : {}),
+        })),
+      };
+    });
+  }
+
+  function readSavedChats() {
+    try {
+      const saved = localStorage.getItem(CHAT_STORAGE_KEY);
+      if (!saved) {
+        return [];
+      }
+      return validateChatList(JSON.parse(saved));
+    } catch (error) {
+      historyLoadError = `[ERR] Local chat history could not be loaded: ${error.message}`;
+      return [];
+    }
+  }
+
+  function renderChatList() {
+    chatList.replaceChildren();
+    chats
+      .slice()
+      .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+      .forEach((chat) => {
+        const item = document.createElement("div");
+        item.className = "chat-list-item";
+        item.classList.toggle("is-active", chat.id === activeChatId);
+
+        const select = document.createElement("button");
+        select.type = "button";
+        select.className = "chat-select-btn";
+        select.disabled = isSending || isReadingImage;
+        select.setAttribute("aria-current", chat.id === activeChatId ? "true" : "false");
+        const title = document.createElement("span");
+        title.className = "chat-title";
+        title.textContent = chat.title || "New Chat";
+        const updated = document.createElement("span");
+        updated.className = "chat-updated";
+        updated.textContent = new Date(chat.updatedAt).toLocaleString();
+        select.append(title, updated);
+        select.addEventListener("click", () => selectChat(chat.id));
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "chat-delete-btn";
+        remove.textContent = "[DEL]";
+        remove.setAttribute("aria-label", `Delete ${chat.title || "New Chat"}`);
+        remove.disabled = isSending || isReadingImage;
+        remove.addEventListener("click", () => deleteChat(chat.id));
+
+        item.append(select, remove);
+        chatList.appendChild(item);
+      });
+    newChatBtn.disabled = isSending || isReadingImage;
+  }
+
+  function persistChats(nextChats) {
+    chats = nextChats;
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chats));
+      historyLoadError = "";
+      renderChatList();
+      return true;
+    } catch (error) {
+      showComposerError("[ERR] Could not save local chat history. Check available browser storage.");
+      renderChatList();
+      return false;
+    }
+  }
+
+  function activeChat() {
+    return chats.find((chat) => chat.id === activeChatId) || null;
+  }
+
+  function saveActiveChat() {
+    if (!activeChatId) {
+      activeChatId = createChatId();
+    }
+    const current = activeChat();
+    const updatedAt = new Date().toISOString();
+    const messages = conversationHistory.map((message) => ({
+      role: message.role,
+      content: message.content,
+      ...(message.image ? { image: message.image, mimeType: message.mimeType } : {}),
+    }));
+    const firstUserMessage = messages.find((message) => message.role === "user");
+    const title = current && current.title !== "New Chat"
+      ? current.title
+      : firstUserMessage
+        ? (firstUserMessage.content.trim() || (firstUserMessage.image ? "Image chat" : "New Chat")).slice(0, 52)
+        : "New Chat";
+    const chat = { id: activeChatId, title, updatedAt, messages };
+    const nextChats = [chat, ...chats.filter((item) => item.id !== activeChatId)];
+    persistChats(nextChats);
+  }
+
+  function displayChat(chat) {
+    activeChatId = chat ? chat.id : null;
     resetConversationView();
+    conversationHistory = chat ? chat.messages.map((message) => ({ ...message })) : [];
+    conversationHistory.forEach((message) => {
+      if (message.role === "user") {
+        appendUserMessage(message.content, message.image || null);
+      } else {
+        appendModelMessage(message.content);
+      }
+    });
+    renderChatList();
+    if (historyLoadError) {
+      showComposerError(historyLoadError);
+    }
+  }
+
+  function selectChat(id) {
+    const chat = chats.find((item) => item.id === id);
+    if (chat) {
+      displayChat(chat);
+    }
+  }
+
+  function deleteChat(id) {
+    if (!window.confirm("Delete this chat from local browser storage?")) {
+      return;
+    }
+    const remaining = chats.filter((chat) => chat.id !== id);
+    if (id === activeChatId) {
+      const next = remaining.slice().sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+      persistChats(remaining);
+      displayChat(next || null);
+    } else {
+      persistChats(remaining);
+    }
+  }
+
+  function exportChats() {
+    const blob = new Blob([JSON.stringify(chats, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "ai-terminal-chats.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    showToast("Chat backup exported.");
+  }
+
+  async function importChats(file) {
+    try {
+      const imported = validateChatList(JSON.parse(await file.text()));
+      const activeBefore = activeChat();
+      const merged = new Map(chats.map((chat) => [chat.id, chat]));
+      imported.forEach((chat) => {
+        const existing = merged.get(chat.id);
+        if (!existing || Date.parse(chat.updatedAt) > Date.parse(existing.updatedAt)) {
+          merged.set(chat.id, chat);
+        }
+      });
+      if (persistChats(Array.from(merged.values()))) {
+        const activeAfter = activeChat();
+        if (activeBefore && activeAfter && activeAfter.updatedAt !== activeBefore.updatedAt) {
+          displayChat(activeAfter);
+        }
+        clearComposerError();
+        showToast("Chat backup imported.");
+      }
+    } catch (error) {
+      showComposerError(`[ERR] Chat backup was not imported: ${error.message}`);
+    } finally {
+      importChatsInput.value = "";
+    }
+  }
+
+  function newChat() {
+    if (isSending || isReadingImage) {
+      return;
+    }
+    const chat = {
+      id: createChatId(),
+      title: "New Chat",
+      updatedAt: new Date().toISOString(),
+      messages: [],
+    };
+    displayChat(chat);
+    persistChats([chat, ...chats]);
   }
 
   function stripEmoji(text) {
@@ -722,6 +958,7 @@
       content: text,
       ...(image ? { image: image.dataUrl, mimeType: image.mimeType } : {}),
     });
+    saveActiveChat();
 
     messageInput.value = "";
     imageInput.value = "";
@@ -737,10 +974,11 @@
         role: "assistant",
         content: reply,
       });
+      saveActiveChat();
       appendModelMessage(reply);
     } catch (error) {
       hideTypingIndicator();
-      conversationHistory.pop();
+      saveActiveChat();
       if (error && error.name === "AbortError") {
         return;
       }
@@ -849,7 +1087,11 @@
 
   const verifyModal = document.getElementById("verify-modal");
   const verifyError = document.getElementById("verify-error");
+  const turnstileScript = document.getElementById("turnstile-script");
+  const turnstileContainer = document.getElementById("turnstile-widget");
+  const TURNSTILE_SITE_KEY = "0x4AAAAAAG8P4ez07U6I4D6V";
   const VERIFY_FLAG = "ai_terminal_human_verified";
+  let turnstileRendered = false;
 
   function openTerminal() {
     homeView.classList.add("hidden");
@@ -880,6 +1122,37 @@
     }
   }
 
+  function clearVerifyError() {
+    pendingVerifyError = "";
+    if (verifyError) {
+      verifyError.textContent = "";
+      verifyError.classList.add("hidden");
+    }
+  }
+
+  function renderTurnstileWidget() {
+    if (!verifyModal || verifyModal.classList.contains("hidden") || turnstileRendered) {
+      return;
+    }
+    if (!window.turnstile || typeof window.turnstile.render !== "function") {
+      showVerifyError("[ERR] Verification script is unavailable. Check your connection and try again.");
+      return;
+    }
+    try {
+      window.turnstile.render(turnstileContainer, {
+        sitekey: TURNSTILE_SITE_KEY,
+        callback: window.onTurnstileSuccess,
+        "error-callback": window.onTurnstileError,
+        "expired-callback": window.onTurnstileExpired,
+      });
+      turnstileRendered = true;
+      clearVerifyError();
+    } catch (error) {
+      console.error("Turnstile widget render failed:", error);
+      showVerifyError("[ERR] Verification widget could not be rendered. Try again.");
+    }
+  }
+
   function requestTerminal() {
     if (sessionStorage.getItem(VERIFY_FLAG) === "true") {
       closeVerifyModal();
@@ -896,6 +1169,7 @@
     }
     if (verifyModal) {
       verifyModal.classList.remove("hidden");
+      renderTurnstileWidget();
     }
   }
 
@@ -913,6 +1187,18 @@
   window.onTurnstileExpired = function () {
     showVerifyError("[ERR] Verification expired. Try again.");
   };
+
+  if (turnstileScript) {
+    turnstileScript.addEventListener("load", () => {
+      if (verifyModal && !verifyModal.classList.contains("hidden")) {
+        clearVerifyError();
+        renderTurnstileWidget();
+      }
+    });
+    turnstileScript.addEventListener("error", () => {
+      showVerifyError("[ERR] Verification script failed to load. Check your connection and try again.");
+    });
+  }
 
   function showHome() {
     chatView.classList.add("hidden");
@@ -938,6 +1224,14 @@
 
   saveKeyBtn.addEventListener("click", saveApiKey);
   newChatBtn.addEventListener("click", newChat);
+  exportChatsBtn.addEventListener("click", exportChats);
+  importChatsBtn.addEventListener("click", () => importChatsInput.click());
+  importChatsInput.addEventListener("change", () => {
+    const file = importChatsInput.files && importChatsInput.files[0];
+    if (file) {
+      importChats(file);
+    }
+  });
   apiKeyInput.addEventListener("input", clearComposerError);
 
   composerForm.addEventListener("submit", (event) => {
@@ -970,5 +1264,10 @@
 
   clearObsoleteSettings();
   restoreApiKey();
+  chats = readSavedChats();
+  const mostRecentChat = chats
+    .slice()
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+  displayChat(mostRecentChat || null);
   autoResizeTextarea();
 })();

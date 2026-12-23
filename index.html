@@ -12,7 +12,7 @@
   />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
   <div id="home-view">
@@ -164,27 +164,38 @@
         </span>
         <button type="button" id="save-key-btn" class="btn btn-accent">[Save]</button>
         <span id="save-badge" class="save-badge" hidden>[Saved]</span>
-        <button type="button" id="new-chat-btn" class="btn btn-secondary">[New Chat]</button>
       </div>
       <p class="key-note">Your API key is stored locally in your browser and never sent to any third-party server.</p>
     </header>
 
-    <main class="chat" id="chat">
-      <section id="messages" class="messages" aria-live="polite" aria-relevant="additions">
-        <div id="empty-state" class="empty-state">
-          <h2>Ready to build.</h2>
-          <p>Paste any API key above to initialize the session.</p>
-          <div class="prefix-chips" aria-label="Recognized key prefixes">
-            <span>SK-</span>
-            <span>GSK_</span>
-            <span>AIZA</span>
-            <span>SK-ANT-</span>
-            <span>SK-OR-</span>
-            <span>XAI-</span>
-          </div>
+    <div class="chat-workspace">
+      <aside class="chat-sidebar" aria-label="Local chat history">
+        <div class="chat-sidebar-heading">LOCAL CHATS</div>
+        <button type="button" id="new-chat-btn" class="btn btn-secondary new-chat-btn">[+ NEW CHAT]</button>
+        <div class="chat-history-actions">
+          <button type="button" id="export-chats-btn" class="btn btn-secondary">[EXPORT]</button>
+          <button type="button" id="import-chats-btn" class="btn btn-secondary">[IMPORT]</button>
+          <input id="import-chats-input" class="hidden" type="file" accept="application/json,.json" aria-label="Import chat backup" />
         </div>
-      </section>
-    </main>
+        <nav id="chat-list" class="chat-list" aria-label="Saved chats"></nav>
+      </aside>
+      <main class="chat" id="chat">
+        <section id="messages" class="messages" aria-live="polite" aria-relevant="additions">
+          <div id="empty-state" class="empty-state">
+            <h2>Ready to build.</h2>
+            <p>Paste any API key above to initialize the session.</p>
+            <div class="prefix-chips" aria-label="Recognized key prefixes">
+              <span>SK-</span>
+              <span>GSK_</span>
+              <span>AIZA</span>
+              <span>SK-ANT-</span>
+              <span>SK-OR-</span>
+              <span>XAI-</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
 
     <footer class="composer">
       <div class="composer-inner">
@@ -213,13 +224,7 @@
     <div class="verify-card">
       <p class="card-kicker" id="verify-title">// HUMAN CHECK</p>
       <p class="verify-copy">Complete the check to open the terminal.</p>
-      <div
-        class="cf-turnstile"
-        data-sitekey="0x4AAAAAAG8P4ez07U6I4D6V"
-        data-callback="onTurnstileSuccess"
-        data-error-callback="onTurnstileError"
-        data-expired-callback="onTurnstileExpired"
-      ></div>
+      <div id="turnstile-widget"></div>
       <p id="verify-error" class="verify-error hidden">[ERR] Verification failed. Try again.</p>
     </div>
   </div>
