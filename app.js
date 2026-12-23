@@ -78,6 +78,9 @@
   const imagePreviewImage = document.getElementById("image-preview-image");
   const removeImageBtn = document.getElementById("remove-image-btn");
   const composerError = document.getElementById("composer-error");
+  const composerProviderName = document.getElementById("composer-provider-name");
+  const composerModelName = document.getElementById("composer-model-name");
+  const composerProvider = document.querySelector(".composer-provider");
   const toastEl = document.getElementById("toast");
   const CHAT_STORAGE_KEY = "ai_terminal_chats";
 
@@ -122,6 +125,7 @@
 
   function updateProviderBadge() {
     const provider = detectProvider(getSavedApiKey());
+    updateComposerProvider();
     if (!provider) {
       providerBadge.hidden = true;
       providerBadgeText.textContent = "INACTIVE";
@@ -129,6 +133,19 @@
     }
     providerBadge.hidden = false;
     providerBadgeText.textContent = `${provider.label} ACTIVE`;
+  }
+
+  function updateComposerProvider() {
+    const provider = detectProvider(currentApiKey());
+    if (!provider) {
+      composerProviderName.textContent = "NO PROVIDER";
+      composerModelName.textContent = "SAVE A KEY TO SELECT MODEL";
+      composerProvider.classList.remove("is-active");
+      return;
+    }
+    composerProviderName.textContent = provider.label.toUpperCase();
+    composerModelName.textContent = provider.model;
+    composerProvider.classList.add("is-active");
   }
 
   function currentProviderLabel() {
@@ -1409,6 +1426,7 @@
     }
   });
   apiKeyInput.addEventListener("input", clearComposerError);
+  apiKeyInput.addEventListener("input", updateComposerProvider);
 
   composerForm.addEventListener("submit", (event) => {
     event.preventDefault();

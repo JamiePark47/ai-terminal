@@ -3,13 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e0e10" />
   <title>AI TERMINAL</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap"
-    rel="stylesheet"
-  />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
   <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
@@ -136,7 +131,7 @@
           <a href="#no-emoji-rule">No-Emoji Rule</a>
         </div>
       </div>
-      <p class="copyright">© 2026 AI TERMINAL — PURE CLIENT-SIDE SOFTWARE.</p>
+      <p class="copyright">COPYRIGHT 2026 AI TERMINAL - PURE CLIENT-SIDE SOFTWARE.</p>
     </footer>
   </div>
 
@@ -216,16 +211,28 @@
         </div>
         <p id="composer-error" class="composer-error hidden" role="alert"></p>
         <form id="composer-form" class="composer-form" autocomplete="off">
-          <span class="composer-prefix" aria-hidden="true">&gt;</span>
-          <label class="sr-only" for="message-input">Prompt</label>
-          <textarea
-            id="message-input"
-            rows="1"
-            placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
-          ></textarea>
-          <input id="image-input" class="hidden" type="file" accept="image/*" aria-label="Choose an image" />
-          <button type="button" id="image-upload-btn" class="btn btn-secondary" aria-label="Attach image">[IMG]</button>
-          <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
+          <div class="composer-main">
+            <span class="composer-prefix" aria-hidden="true">&gt;</span>
+            <label class="sr-only" for="message-input">Prompt</label>
+            <textarea
+              id="message-input"
+              rows="1"
+              placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
+            ></textarea>
+          </div>
+          <div class="composer-toolbar">
+            <div class="composer-provider" aria-label="Detected provider and default model">
+              <span class="composer-provider-dot" aria-hidden="true"></span>
+              <span id="composer-provider-name">NO PROVIDER</span>
+              <span class="composer-provider-separator" aria-hidden="true">/</span>
+              <span id="composer-model-name">SAVE A KEY TO SELECT MODEL</span>
+            </div>
+            <div class="composer-actions">
+              <input id="image-input" class="hidden" type="file" accept="image/*" aria-label="Choose an image" />
+              <button type="button" id="image-upload-btn" class="btn btn-secondary" aria-label="Attach image">[IMG]</button>
+              <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
+            </div>
+          </div>
         </form>
       </div>
     </footer>
