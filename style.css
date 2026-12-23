@@ -711,6 +711,70 @@ a {
   font-size: 0.58rem;
 }
 
+.thought-log {
+  margin: 0 0 8px;
+}
+
+.thought-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.thought-toggle:hover,
+.thought-toggle:focus-visible {
+  color: var(--ink);
+}
+
+.thought-marker {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.thought-details {
+  margin: 4px 0 0 5px;
+  padding: 5px 0 3px 10px;
+  border-left: 1px solid #c8c5ba;
+}
+
+.thought-entries {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thought-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.thought-entry time {
+  color: #858176;
+  font-size: 0.62rem;
+  white-space: nowrap;
+}
+
+.thought-entry-reasoning span {
+  color: var(--ink);
+}
+
 .message-user .bubble {
   background: var(--bg-subtle);
   box-shadow: 3px 3px 0 var(--ink);
