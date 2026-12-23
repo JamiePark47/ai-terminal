@@ -67,6 +67,7 @@
   const importChatsBtn = document.getElementById("import-chats-btn");
   const importChatsInput = document.getElementById("import-chats-input");
   const messagesEl = document.getElementById("messages");
+  const thoughtLogTemplate = document.getElementById("thought-log-template");
   const emptyState = document.getElementById("empty-state");
   const composerForm = document.getElementById("composer-form");
   const messageInput = document.getElementById("message-input");
@@ -77,6 +78,9 @@
   const imagePreviewImage = document.getElementById("image-preview-image");
   const removeImageBtn = document.getElementById("remove-image-btn");
   const composerError = document.getElementById("composer-error");
+  const composerProviderName = document.getElementById("composer-provider-name");
+  const composerModelName = document.getElementById("composer-model-name");
+  const composerProvider = document.querySelector(".composer-provider");
   const toastEl = document.getElementById("toast");
   const CHAT_STORAGE_KEY = "ai_terminal_chats";
 
@@ -121,6 +125,7 @@
 
   function updateProviderBadge() {
     const provider = detectProvider(getSavedApiKey());
+    updateComposerProvider();
     if (!provider) {
       providerBadge.hidden = true;
       providerBadgeText.textContent = "INACTIVE";
@@ -128,6 +133,19 @@
     }
     providerBadge.hidden = false;
     providerBadgeText.textContent = `${provider.label} ACTIVE`;
+  }
+
+  function updateComposerProvider() {
+    const provider = detectProvider(currentApiKey());
+    if (!provider) {
+      composerProviderName.textContent = "NO PROVIDER";
+      composerModelName.textContent = "SAVE A KEY TO SELECT MODEL";
+      composerProvider.classList.remove("is-active");
+      return;
+    }
+    composerProviderName.textContent = provider.label.toUpperCase();
+    composerModelName.textContent = provider.model;
+    composerProvider.classList.add("is-active");
   }
 
   function currentProviderLabel() {
@@ -389,10 +407,76 @@
     });
   }
 
-  function appendModelMessage(text) {
+  function createThoughtLog(thoughtLog, thoughtDuration, pending, startedAt) {
+    const fragment = thoughtLogTemplate.content.cloneNode(true);
+    const section = fragment.querySelector(".thought-log");
+    const toggle = section.querySelector(".thought-toggle");
+    const marker = section.querySelector(".thought-marker");
+    const status = section.querySelector(".thought-status");
+    const details = section.querySelector(".thought-details");
+    const entries = section.querySelector(".thought-entries");
+    let isPending = pending;
+    let finalDuration = thoughtDuration;
+
+    function renderEntries() {
+      entries.replaceChildren();
+      thoughtLog.forEach((entry) => {
+        const item = document.createElement("li");
+        item.className = `thought-entry thought-entry-${entry.type}`;
+        if (entry.timestamp) {
+          const time = document.createElement("time");
+          time.dateTime = entry.timestamp;
+          time.textContent = new Date(entry.timestamp).toLocaleTimeString();
+          item.appendChild(time);
+        }
+        const text = document.createElement("span");
+        const entryText = cleanAssistantText(entry.text);
+        text.textContent = entry.type === "reasoning" ? `[REASONING] ${entryText}` : entryText;
+        item.appendChild(text);
+        entries.appendChild(item);
+      });
+    }
+
+    function setExpanded(expanded) {
+      toggle.setAttribute("aria-expanded", String(expanded));
+      marker.textContent = expanded ? "[v]" : "[>]";
+      details.hidden = !expanded;
+    }
+
+    function updateStatus() {
+      const duration = isPending
+        ? Math.floor((Date.now() - startedAt) / 1000)
+        : finalDuration;
+      status.textContent = isPending ? `THINKING... ${duration}s` : `THOUGHT FOR ${duration}s`;
+    }
+
+    toggle.addEventListener("click", () => {
+      setExpanded(toggle.getAttribute("aria-expanded") !== "true");
+    });
+    renderEntries();
+    updateStatus();
+    setExpanded(false);
+    return {
+      section,
+      renderEntries,
+      updateStatus,
+      setExpanded,
+      finish(duration) {
+        isPending = false;
+        finalDuration = duration;
+        updateStatus();
+      },
+    };
+  }
+
+  function appendModelMessage(text, thoughtDuration, thoughtLog) {
     hideEmptyState();
     const { row, bubble } = createMessageRow("model");
     appendLabel(bubble, `AI // ${currentProviderLabel()}`);
+    if (Number.isFinite(thoughtDuration) && Array.isArray(thoughtLog)) {
+      const thought = createThoughtLog(thoughtLog, thoughtDuration, false, 0);
+      bubble.appendChild(thought.section);
+    }
     const body = document.createElement("div");
     body.className = "msg-body";
     body.innerHTML = sanitizeHtml(renderMarkdown(cleanAssistantText(text)));
@@ -400,6 +484,44 @@
     bubble.appendChild(body);
     messagesEl.appendChild(row);
     scrollToBottom();
+  }
+
+  function appendPendingAssistantMessage(provider, thoughtLog, startedAt) {
+    hideEmptyState();
+    const { row, bubble } = createMessageRow("model");
+    appendLabel(bubble, `AI // ${provider.label.toUpperCase()}`);
+    const thought = createThoughtLog(thoughtLog, 0, true, startedAt);
+    bubble.appendChild(thought.section);
+    messagesEl.appendChild(row);
+    scrollToBottom();
+
+    const timer = setInterval(thought.updateStatus, 1000);
+    return {
+      addActivity(text) {
+        thoughtLog.push({ type: "activity", timestamp: new Date().toISOString(), text });
+        thought.renderEntries();
+        scrollToBottom();
+      },
+      finish(text, duration, reasoning) {
+        clearInterval(timer);
+        if (reasoning) {
+          thoughtLog.push({ type: "reasoning", timestamp: new Date().toISOString(), text: cleanAssistantText(reasoning) });
+        }
+        thought.renderEntries();
+        thought.setExpanded(false);
+        thought.finish(duration);
+        const body = document.createElement("div");
+        body.className = "msg-body";
+        body.innerHTML = sanitizeHtml(renderMarkdown(cleanAssistantText(text)));
+        enhanceCodeBlocks(body);
+        bubble.appendChild(body);
+        scrollToBottom();
+      },
+      remove() {
+        clearInterval(timer);
+        row.remove();
+      },
+    };
   }
 
   function appendErrorMessage(text) {
@@ -473,13 +595,37 @@
       return false;
     }
     if (message.image === undefined && message.mimeType === undefined) {
-      return true;
+      return isValidThoughtMetadata(message);
     }
     if (message.role !== "user" || typeof message.image !== "string" || !IMAGE_MIME_TYPES.includes(message.mimeType)) {
       return false;
     }
-    return message.image.startsWith(`data:${message.mimeType};base64,`) &&
+    return isValidThoughtMetadata(message) && message.image.startsWith(`data:${message.mimeType};base64,`) &&
       /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(message.image);
+  }
+
+  function isValidThoughtMetadata(message) {
+    if ((message.thoughtDuration === undefined) !== (message.thoughtLog === undefined)) {
+      return false;
+    }
+    if (message.thoughtDuration !== undefined &&
+      (!Number.isFinite(message.thoughtDuration) || message.thoughtDuration < 0)) {
+      return false;
+    }
+    if (message.thoughtLog !== undefined &&
+      (!Array.isArray(message.thoughtLog) || !message.thoughtLog.every((entry) =>
+        entry &&
+        typeof entry === "object" &&
+        !Array.isArray(entry) &&
+        ["activity", "reasoning"].includes(entry.type) &&
+        typeof entry.text === "string" &&
+        typeof entry.timestamp === "string" &&
+        Number.isFinite(Date.parse(entry.timestamp))
+      ))) {
+      return false;
+    }
+    return message.role === "assistant" ||
+      (message.thoughtDuration === undefined && message.thoughtLog === undefined);
   }
 
   function validateChatList(value) {
@@ -509,6 +655,12 @@
           role: message.role,
           content: message.content,
           ...(message.image ? { image: message.image, mimeType: message.mimeType } : {}),
+          ...(message.role === "assistant" && message.thoughtDuration !== undefined
+            ? { thoughtDuration: message.thoughtDuration }
+            : {}),
+          ...(message.role === "assistant" && message.thoughtLog !== undefined
+            ? { thoughtLog: message.thoughtLog.map((entry) => ({ ...entry })) }
+            : {}),
         })),
       };
     });
@@ -593,6 +745,12 @@
       role: message.role,
       content: message.content,
       ...(message.image ? { image: message.image, mimeType: message.mimeType } : {}),
+      ...(message.role === "assistant" && message.thoughtDuration !== undefined
+        ? { thoughtDuration: message.thoughtDuration }
+        : {}),
+      ...(message.role === "assistant" && message.thoughtLog !== undefined
+        ? { thoughtLog: message.thoughtLog.map((entry) => ({ ...entry })) }
+        : {}),
     }));
     const firstUserMessage = messages.find((message) => message.role === "user");
     const title = current && current.title !== "New Chat"
@@ -613,7 +771,7 @@
       if (message.role === "user") {
         appendUserMessage(message.content, message.image || null);
       } else {
-        appendModelMessage(message.content);
+        appendModelMessage(message.content, message.thoughtDuration, message.thoughtLog);
       }
     });
     renderChatList();
@@ -797,8 +955,8 @@
     return payload.error?.message || payload.message || payload.error?.code || "";
   }
 
-  function extractOpenAiText(data) {
-    const content = data?.choices?.[0]?.message?.content;
+  function extractOpenAiText(message) {
+    const content = message?.content;
     if (typeof content === "string") {
       return content.trim();
     }
@@ -811,6 +969,13 @@
     return "";
   }
 
+  function extractOpenAiReasoning(message) {
+    return [message?.reasoning_content, message?.reasoning]
+      .filter((text) => typeof text === "string" && text.trim())
+      .join("\n\n")
+      .trim();
+  }
+
   function extractClaudeText(data) {
     const blocks = data?.content;
     if (!Array.isArray(blocks)) {
@@ -819,6 +984,17 @@
     return blocks
       .map((block) => (block?.type === "text" && typeof block.text === "string" ? block.text : ""))
       .join("")
+      .trim();
+  }
+
+  function extractClaudeReasoning(data) {
+    if (!Array.isArray(data?.content)) {
+      return "";
+    }
+    return data.content
+      .map((block) => block?.type === "thinking" && typeof block.thinking === "string" ? block.thinking : "")
+      .filter(Boolean)
+      .join("\n\n")
       .trim();
   }
 
@@ -857,43 +1033,55 @@
     }
   }
 
-  async function postJson(url, headers, body) {
+  async function postJson(url, headers, body, provider, addActivity) {
     abortController = new AbortController();
+    addActivity(`Sending request to ${provider.label}`);
     const response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
       signal: abortController.signal,
     });
+    addActivity("Response received");
     const payload = await parseJsonSafe(response);
     return { response, payload };
   }
 
-  async function requestOpenAiCompatible(provider, apiKey, history) {
+  async function requestOpenAiCompatible(provider, apiKey, history, addActivity) {
+    const body = {
+      model: provider.model,
+      messages: toOpenAiMessages(history),
+    };
     const { response, payload } = await postJson(
       provider.url,
       {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      {
-        model: provider.model,
-        messages: toOpenAiMessages(history),
-      }
+      body,
+      provider,
+      addActivity
     );
 
     if (!response.ok) {
       throw new Error(friendlyHttpError(response.status, payload));
     }
 
-    const text = cleanAssistantText(extractOpenAiText(payload));
+    const message = payload?.choices?.[0]?.message;
+    const text = cleanAssistantText(extractOpenAiText(message));
     if (!text) {
       throw new Error(`${provider.label} returned an empty response. Please try again.`);
     }
-    return text;
+    return { text, reasoning: extractOpenAiReasoning(message) };
   }
 
-  async function requestClaude(provider, apiKey, history) {
+  async function requestClaude(provider, apiKey, history, addActivity) {
+    const body = {
+      model: provider.model,
+      max_tokens: 4096,
+      system: SYSTEM_INSTRUCTION,
+      messages: toAnthropicMessages(history),
+    };
     const { response, payload } = await postJson(
       provider.url,
       {
@@ -902,12 +1090,9 @@
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
       },
-      {
-        model: provider.model,
-        max_tokens: 4096,
-        system: SYSTEM_INSTRUCTION,
-        messages: toAnthropicMessages(history),
-      }
+      body,
+      provider,
+      addActivity
     );
 
     if (!response.ok) {
@@ -918,14 +1103,14 @@
     if (!text) {
       throw new Error("Claude returned an empty response. Please try again.");
     }
-    return text;
+    return { text, reasoning: extractClaudeReasoning(payload) };
   }
 
-  async function requestAssistantReply(provider, apiKey, history) {
+  async function requestAssistantReply(provider, apiKey, history, addActivity) {
     if (provider.kind === "anthropic") {
-      return requestClaude(provider, apiKey, history);
+      return requestClaude(provider, apiKey, history, addActivity);
     }
-    return requestOpenAiCompatible(provider, apiKey, history);
+    return requestOpenAiCompatible(provider, apiKey, history, addActivity);
   }
 
   async function sendMessage() {
@@ -965,19 +1150,27 @@
     setSelectedImage(null);
     autoResizeTextarea();
     setSendingState(true);
-    showTypingIndicator();
+    const startedAt = Date.now();
+    const thoughtLog = [];
+    const pendingMessage = appendPendingAssistantMessage(provider, thoughtLog, startedAt);
 
     try {
-      const reply = await requestAssistantReply(provider, apiKey, conversationHistory);
-      hideTypingIndicator();
+      pendingMessage.addActivity("Preparing request");
+      if (image) {
+        pendingMessage.addActivity("Attaching image payload");
+      }
+      const reply = await requestAssistantReply(provider, apiKey, conversationHistory, pendingMessage.addActivity);
+      const thoughtDuration = Math.floor((Date.now() - startedAt) / 1000);
       conversationHistory.push({
         role: "assistant",
-        content: reply,
+        content: reply.text,
+        thoughtDuration,
+        thoughtLog,
       });
+      pendingMessage.finish(reply.text, thoughtDuration, reply.reasoning);
       saveActiveChat();
-      appendModelMessage(reply);
     } catch (error) {
-      hideTypingIndicator();
+      pendingMessage.remove();
       saveActiveChat();
       if (error && error.name === "AbortError") {
         return;
@@ -1233,6 +1426,7 @@
     }
   });
   apiKeyInput.addEventListener("input", clearComposerError);
+  apiKeyInput.addEventListener("input", updateComposerProvider);
 
   composerForm.addEventListener("submit", (event) => {
     event.preventDefault();
