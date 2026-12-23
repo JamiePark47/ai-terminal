@@ -37,10 +37,10 @@
         </div>
         <aside class="privacy-card" id="privacy-spec">
           <p class="card-kicker">Privacy</p>
-          <p>No backend server. Local mock profile only. No tracking. Your API key is stored locally in your browser (localStorage) and never leaves your machine.</p>
+          <p>Supabase Auth handles account access. No tracking. Your API key and chat history stay in this browser; they are not stored in your Supabase account.</p>
           <ul class="spec-list">
-            <li>Backend: none</li>
-            <li>Storage: local browser</li>
+            <li>Auth: Supabase</li>
+            <li>Keys and chats: local browser</li>
             <li>Emoji-free responses</li>
             <li>Single-page app</li>
           </ul>
@@ -74,7 +74,7 @@
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
             <h2>Client-side only</h2>
-            <p>Runs purely in the browser via direct fetch() calls. Zero backend maintenance, zero server costs.</p>
+            <p>Chat and model requests run in the browser via direct fetch() calls. Supabase Auth handles account access without a separate app server.</p>
           </article>
           <article class="info-card" id="no-emoji-rule">
             <span class="card-square" aria-hidden="true"></span>
@@ -94,8 +94,8 @@
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>Local-only auth demo</h2>
-            <p>Sign-in is a local mock for this demo. No account credentials or profile data are sent to a server.</p>
+            <h2>Supabase authentication</h2>
+            <p>Email and password authentication is handled by Supabase Auth. API keys and chat history remain in local browser storage.</p>
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
@@ -257,7 +257,7 @@
         <p id="auth-error" class="auth-error hidden" role="alert"></p>
         <button type="submit" id="auth-submit-btn" class="btn btn-accent auth-submit">Sign in</button>
       </form>
-      <p class="auth-demo-note">Demo only — authentication is local and is not connected to a real account service.</p>
+      <p class="auth-demo-note">Authentication is provided by Supabase. Email confirmation may be required based on the project's Auth settings.</p>
       <p id="auth-privacy-note" class="auth-privacy-note">Account is used only for profile &amp; access management. Your AI API keys and chat history remain stored locally on your device.</p>
     </section>
   </div>
@@ -274,15 +274,9 @@
       </dl>
       <div class="account-actions">
         <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
-        <button type="button" id="delete-account-btn" class="btn btn-danger-muted">Delete account</button>
+        <button type="button" id="delete-account-btn" class="btn btn-danger-muted" disabled aria-describedby="delete-account-note">Delete account</button>
       </div>
-      <div id="delete-confirmation" class="delete-confirmation hidden" role="group" aria-labelledby="delete-confirmation-title">
-        <p id="delete-confirmation-title">Delete this local demo profile? This cannot be undone.</p>
-        <div class="account-actions">
-          <button type="button" id="cancel-delete-btn" class="btn btn-secondary">Cancel</button>
-          <button type="button" id="confirm-delete-btn" class="btn btn-danger-muted">Confirm delete</button>
-        </div>
-      </div>
+      <p id="delete-account-note" class="account-note">Account deletion is disabled until a secure server-side deletion function is available.</p>
     </section>
   </div>
 
@@ -296,6 +290,7 @@
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
 </html>
