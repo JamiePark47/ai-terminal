@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="description" content="Admin dashboard demo for API terminal." />
+  <title>Admin · API terminal</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --canvas: #09090b;
+      --chrome: #111113;
+      --surface: #18181b;
+      --line: #222225;
+      --line-focus: #52525b;
+      --text: #f4f4f5;
+      --muted: #71717a;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: var(--canvas);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    button, input, select { font: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+    dialog:focus-visible {
+      outline: 2px solid var(--line-focus);
+      outline-offset: 2px;
+    }
+
+    .topbar {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+      background: var(--chrome);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-left, .topbar-right, .breadcrumb, .toolbar, .actions {
+      display: flex;
+      align-items: center;
+    }
+
+    .topbar-left { min-width: 0; gap: 14px; }
+    .topbar-right { gap: 8px; }
+    .breadcrumb { gap: 8px; white-space: nowrap; }
+    .breadcrumb a { color: var(--muted); text-decoration: none; }
+    .breadcrumb a:hover { color: var(--text); }
+    .separator { color: var(--muted); }
+    .current-page { font-weight: 550; }
+
+    .demo-badge, .status-badge {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 550;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .demo-badge { padding: 5px 8px; color: var(--muted); }
+    .status-badge { padding: 5px 7px; color: var(--muted); }
+    .status-badge::before {
+      width: 5px;
+      height: 5px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      content: "";
+    }
+    .status-badge.deleted { color: var(--muted); }
+
+    .button {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .button:hover:not(:disabled) { border-color: var(--line-focus); background: #18181b; }
+    .button:disabled { cursor: wait; opacity: .65; }
+    .button-quiet { color: var(--text); }
+    .button-danger { color: var(--text); }
+    .button-danger:hover:not(:disabled) { color: var(--text); border-color: var(--line-focus); }
+
+    .refresh-icon {
+      width: 13px;
+      height: 13px;
+      display: block;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.6;
+    }
+    .is-refreshing .refresh-icon { animation: turn .8s linear infinite; }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; }
+    }
+
+    main {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 34px 24px 48px;
+    }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 23px;
+    }
+    h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.025em; }
+    .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .updated { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .metric {
+      min-height: 98px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+    .metric-label { margin: 0; color: var(--muted); font-size: 12px; }
+    .metric-value {
+      margin: 9px 0 0;
+      font-family: var(--mono);
+      font-size: 25px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      letter-spacing: -.04em;
+      line-height: 1;
+    }
+
+    .users-panel {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface);
+    }
+    .panel-heading {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 { margin: 0; font-size: 14px; font-weight: 550; }
+    .toolbar { gap: 8px; }
+    .search-wrap { position: relative; }
+    .search-icon {
+      position: absolute;
+      top: 50%;
+      left: 10px;
+      width: 14px;
+      height: 14px;
+      transform: translateY(-50%);
+      fill: none;
+      stroke: var(--muted);
+      stroke-linecap: round;
+      stroke-width: 1.6;
+      pointer-events: none;
+    }
+    .search, .filter {
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--canvas);
+      color: var(--text);
+      font-size: 12px;
+    }
+    .search { width: min(220px, 35vw); padding: 0 10px 0 31px; }
+    .search::placeholder { color: var(--muted); opacity: 1; }
+    .filter { min-width: 112px; padding: 0 26px 0 9px; }
+
+    .table-scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 550;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+    td { color: var(--text); font-size: 12px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { border-bottom-color: var(--line-focus); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .user-id { color: var(--muted); }
+    .email { color: var(--text); }
+    .actions { gap: 5px; }
+    .table-action {
+      min-height: 27px;
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    .empty-cell { height: 82px; color: var(--muted); text-align: center; }
+    .table-hint {
+      display: none;
+      margin: 0;
+      padding: 8px 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .privacy-note {
+      margin: 13px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.6;
+    }
+    .privacy-label {
+      margin-right: 5px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .035em;
+    }
+    .notice { min-height: 20px; margin: 10px 0 0;     color: var(--muted); font-size: 12px; }
+    .notice.error { color: var(--text); }
+
+    dialog {
+      width: min(440px, calc(100% - 32px));
+      max-height: min(80vh, 620px);
+      padding: 0;
+      overflow: auto;
+      border: 1px solid var(--line-focus);
+      border-radius: 8px;
+      background: var(--chrome);
+      color: var(--text);
+      box-shadow: 0 18px 70px rgb(0 0 0 / 55%);
+    }
+    dialog::backdrop { background: rgb(0 0 0 / 68%); }
+    .dialog-header, .dialog-footer { padding: 15px 18px; }
+    .dialog-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .dialog-title { margin: 0; font-size: 15px; font-weight: 550; }
+    .dialog-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .close-button { min-width: 30px; padding: 4px; color: var(--muted); }
+    .close-button span { font-size: 18px; line-height: 1; }
+    .detail-list { margin: 0; padding: 6px 18px; }
+    .detail-row {
+      display: grid;
+      grid-template-columns: 130px minmax(0, 1fr);
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .detail-row:last-child { border-bottom: 0; }
+    .detail-row dt { color: var(--muted); font-size: 12px; }
+    .detail-row dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--text); font-size: 12px; }
+    .dialog-footer { display: flex; justify-content: flex-end; border-top: 1px solid var(--line); }
+
+    @media (max-width: 700px) {
+      .topbar { padding-right: 14px; padding-left: 14px; }
+      main { padding: 25px 14px 36px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .metric { min-height: 88px; padding: 13px; }
+      .metric-value { font-size: 23px; }
+      .panel-heading { align-items: flex-start; flex-direction: column; padding: 13px; }
+      .toolbar { width: 100%; }
+      .search-wrap { flex: 1; }
+      .search { width: 100%; }
+      .table-hint { display: block; }
+    }
+
+    @media (max-width: 440px) {
+      .topbar { gap: 8px; }
+      .topbar-left { gap: 8px; }
+      .topbar-right { gap: 5px; }
+      .demo-badge { padding: 5px 6px; font-size: 10px; }
+      .topbar .button { padding: 5px 7px; font-size: 11px; }
+      .breadcrumb { gap: 5px; font-size: 12px; }
+      .page-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .updated { white-space: normal; }
+      .filter { min-width: 100px; }
+    }
+
+    @media (max-width: 360px) {
+      .topbar { flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
+      .topbar-left, .topbar-right { min-height: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="./index.html">API terminal</a>
+        <span class="separator" aria-hidden="true">/</span>
+        <span class="current-page" aria-current="page">Admin</span>
+      </nav>
+      <span class="demo-badge">Demo Data</span>
+    </div>
+    <div class="topbar-right">
+      <a class="button button-quiet" href="./index.html">Back to app</a>
+      <button class="button" id="refresh-button" type="button">
+        <svg class="refresh-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13.2 6A5.5 5.5 0 0 0 3 4.2L2 5.3"></path>
+          <path d="M2 2.8v2.5h2.5M2.8 10A5.5 5.5 0 0 0 13 11.8l1-1.1"></path>
+          <path d="M14 13.2v-2.5h-2.5"></path>
+        </svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="page-title">
+      <div class="page-heading">
+        <div>
+          <h1 id="page-title">Admin dashboard</h1>
+          <p class="subtitle">Account overview and user management</p>
+        </div>
+        <p class="updated" id="updated-at">Showing sample account data</p>
+      </div>
+
+      <div class="metrics" aria-label="User metrics">
+        <article class="metric">
+          <p class="metric-label">Total Users</p>
+          <p class="metric-value" id="metric-total" aria-live="polite">—</p>
+        </article>
+        <article class="metric">
+          <p class="metric-label">Active Today (24h)</p>
+          <p class="metric-value" id="metric-active" aria-live="polite">—</p>
+        </article>
+        <article class="metric">
+          <p class="metric-label">New Signups (7d)</p>
+          <p class="metric-value" id="metric-signups" aria-live="polite">—</p>
+        </article>
+        <article class="metric">
+          <p class="metric-label">Deleted Accounts</p>
+          <p class="metric-value" id="metric-deleted" aria-live="polite">—</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="users-panel" aria-labelledby="users-heading">
+      <div class="panel-heading">
+        <h2 id="users-heading">Users</h2>
+        <div class="toolbar">
+          <label class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.25"></circle>
+              <path d="m10.2 10.2 3 3"></path>
+            </svg>
+            <input class="search" id="email-search" type="search" placeholder="Search email" autocomplete="off" aria-label="Search users by email" />
+          </label>
+          <select class="filter" id="status-filter" aria-label="Filter users by status">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="deleted">Deleted</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-scroll" role="region" aria-label="Users table" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">User ID</th>
+              <th scope="col">Email</th>
+              <th scope="col">Joined Date</th>
+              <th scope="col">Last Active</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-body">
+            <tr><td class="empty-cell" colspan="6">Loading demo users…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-hint">Scroll horizontally to view all columns.</p>
+    </section>
+
+    <p class="privacy-note"><span class="privacy-label">PRIVACY</span>BYOK privacy notice: API keys and chat contents are never stored on the server and are not visible here.</p>
+    <p class="notice" id="dashboard-notice" role="status" aria-live="polite"></p>
+  </main>
+
+  <dialog id="user-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-subtitle">
+    <div class="dialog-header">
+      <div>
+        <h2 class="dialog-title" id="dialog-title">User details</h2>
+        <p class="dialog-subtitle" id="dialog-subtitle">Sample account information</p>
+      </div>
+      <button class="button close-button" id="close-dialog" type="button" aria-label="Close user details"><span aria-hidden="true">&times;</span></button>
+    </div>
+    <dl class="detail-list" id="user-details"></dl>
+    <div class="dialog-footer">
+      <button class="button" id="done-dialog" type="button">Done</button>
+    </div>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const ago = (days, hours = 0) => new Date(Date.now() - days * DAY_MS - hours * 60 * 60 * 1000).toISOString();
+    const mockUsers = [
+      { id: "usr_8f2a91c4", email: "alex.morgan@example.com", joinedAt: ago(1, 3), lastActiveAt: ago(0, 1), status: "active", emailVerified: true, signInMethod: "Email" },
+      { id: "usr_19b7e3d0", email: "sam.rivera@example.com", joinedAt: ago(3), lastActiveAt: ago(0, 6), status: "active", emailVerified: true, signInMethod: "GitHub" },
+      { id: "usr_4c06a8f1", email: "jordan.lee@example.com", joinedAt: ago(8), lastActiveAt: ago(2, 4), status: "active", emailVerified: true, signInMethod: "Google" },
+      { id: "usr_d53e17a9", email: "taylor.chen@example.com", joinedAt: ago(15), lastActiveAt: ago(0, 18), status: "active", emailVerified: false, signInMethod: "Email" },
+      { id: "usr_a3209bc6", email: "casey.patel@example.com", joinedAt: ago(32), lastActiveAt: ago(6), status: "active", emailVerified: true, signInMethod: "GitHub" },
+      { id: "usr_68ef24b1", email: "morgan.kim@example.com", joinedAt: ago(90), lastActiveAt: ago(28), status: "active", emailVerified: true, signInMethod: "Google" },
+      { id: "usr_f11c5702", email: "riley.jones@example.com", joinedAt: ago(4), lastActiveAt: ago(1, 8), status: "deleted", emailVerified: true, signInMethod: "Email" },
+      { id: "usr_2a7d90e5", email: "drew.wilson@example.com", joinedAt: ago(120), lastActiveAt: ago(45), status: "deleted", emailVerified: false, signInMethod: "Email" }
+    ];
+
+    const elements = {
+      activeMetric: document.getElementById("metric-active"),
+      body: document.getElementById("users-body"),
+      closeDialog: document.getElementById("close-dialog"),
+      dashboardNotice: document.getElementById("dashboard-notice"),
+      dialog: document.getElementById("user-dialog"),
+      doneDialog: document.getElementById("done-dialog"),
+      emailSearch: document.getElementById("email-search"),
+      refreshButton: document.getElementById("refresh-button"),
+      signupMetric: document.getElementById("metric-signups"),
+      statusFilter: document.getElementById("status-filter"),
+      totalMetric: document.getElementById("metric-total"),
+      updatedAt: document.getElementById("updated-at"),
+      userDetails: document.getElementById("user-details"),
+      deletedMetric: document.getElementById("metric-deleted")
+    };
+
+    const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+    const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+    // Replace this in-memory metric calculation with the corresponding Supabase aggregate query.
+    async function fetchAdminMetrics() {
+      await Promise.resolve();
+      const now = Date.now();
+      return {
+        total: mockUsers.length,
+        activeToday: mockUsers.filter(user => user.status === "active" && now - Date.parse(user.lastActiveAt) <= DAY_MS).length,
+        newSignups: mockUsers.filter(user => now - Date.parse(user.joinedAt) <= 7 * DAY_MS).length,
+        deleted: mockUsers.filter(user => user.status === "deleted").length
+      };
+    }
+
+    // Replace the sample collection with a Supabase users query; keep secrets and chat data out of this response.
+    async function fetchUsers() {
+      await Promise.resolve();
+      return mockUsers.map(user => ({ ...user }));
+    }
+
+    // Replace this local status update with a Supabase account soft-delete operation.
+    async function deleteUser(userId) {
+      await Promise.resolve();
+      const user = mockUsers.find(item => item.id === userId);
+      if (!user) throw new Error("The selected user could not be found.");
+      user.status = "deleted";
+      return { ...user };
+    }
+
+    function formatDate(value, formatter = dateFormat) {
+      return value ? formatter.format(new Date(value)) : "Never";
+    }
+
+    function appendCell(row, value, className = "") {
+      const cell = document.createElement("td");
+      if (className) cell.className = className;
+      cell.textContent = value;
+      row.append(cell);
+      return cell;
+    }
+
+    function renderUsers(users) {
+      const query = elements.emailSearch.value.trim().toLowerCase();
+      const status = elements.statusFilter.value;
+      const filteredUsers = users.filter(user =>
+        user.email.toLowerCase().includes(query) && (status === "all" || user.status === status)
+      );
+      const fragment = document.createDocumentFragment();
+
+      if (filteredUsers.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.className = "empty-cell";
+        cell.colSpan = 6;
+        cell.textContent = users.length ? "No users match these filters." : "No users available.";
+        row.append(cell);
+        fragment.append(row);
+      } else {
+        for (const user of filteredUsers) {
+          const row = document.createElement("tr");
+          appendCell(row, user.id, "mono user-id");
+          appendCell(row, user.email, "email");
+          appendCell(row, formatDate(user.joinedAt), "mono");
+          appendCell(row, formatDate(user.lastActiveAt, dateTimeFormat), "mono");
+
+          const statusCell = document.createElement("td");
+          const badge = document.createElement("span");
+          badge.className = `status-badge${user.status === "deleted" ? " deleted" : ""}`;
+          badge.textContent = user.status === "deleted" ? "Deleted" : "Active";
+          statusCell.append(badge);
+          row.append(statusCell);
+
+          const actionCell = document.createElement("td");
+          const actions = document.createElement("div");
+          actions.className = "actions";
+          const viewButton = document.createElement("button");
+          viewButton.type = "button";
+          viewButton.className = "button table-action";
+          viewButton.dataset.action = "view";
+          viewButton.dataset.userId = user.id;
+          viewButton.textContent = "View";
+          viewButton.setAttribute("aria-label", `View ${user.email}`);
+          actions.append(viewButton);
+          if (user.status !== "deleted") {
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "button button-danger table-action";
+            deleteButton.dataset.action = "delete";
+            deleteButton.dataset.userId = user.id;
+            deleteButton.textContent = "Delete";
+            deleteButton.setAttribute("aria-label", `Delete ${user.email}`);
+            actions.append(deleteButton);
+          }
+          actionCell.append(actions);
+          row.append(actionCell);
+          fragment.append(row);
+        }
+      }
+
+      elements.body.replaceChildren(fragment);
+    }
+
+    function addDetail(label, value, mono = false) {
+      const row = document.createElement("div");
+      row.className = "detail-row";
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value;
+      if (mono) description.className = "mono";
+      row.append(term, description);
+      elements.userDetails.append(row);
+    }
+
+    function showUserDetails(user) {
+      elements.userDetails.replaceChildren();
+      addDetail("User ID", user.id, true);
+      addDetail("Email", user.email);
+      addDetail("Joined", formatDate(user.joinedAt, dateTimeFormat), true);
+      addDetail("Last active", formatDate(user.lastActiveAt, dateTimeFormat), true);
+      addDetail("Status", user.status === "deleted" ? "Deleted" : "Active");
+      addDetail("Email verified", user.emailVerified ? "Yes" : "No");
+      addDetail("Sign-in method", user.signInMethod);
+      elements.dialog.showModal();
+    }
+
+    async function loadDashboard() {
+      elements.refreshButton.disabled = true;
+      elements.refreshButton.classList.add("is-refreshing");
+      elements.refreshButton.setAttribute("aria-busy", "true");
+      elements.dashboardNotice.classList.remove("error");
+      elements.dashboardNotice.textContent = "";
+      try {
+        const [metrics, users] = await Promise.all([fetchAdminMetrics(), fetchUsers()]);
+        elements.totalMetric.textContent = String(metrics.total);
+        elements.activeMetric.textContent = String(metrics.activeToday);
+        elements.signupMetric.textContent = String(metrics.newSignups);
+        elements.deletedMetric.textContent = String(metrics.deleted);
+        renderUsers(users);
+        elements.updatedAt.textContent = `Updated ${dateTimeFormat.format(new Date())} · Demo Data`;
+      } catch (error) {
+        elements.dashboardNotice.classList.add("error");
+        elements.dashboardNotice.textContent = `Could not load dashboard data: ${error.message}`;
+      } finally {
+        elements.refreshButton.disabled = false;
+        elements.refreshButton.classList.remove("is-refreshing");
+        elements.refreshButton.removeAttribute("aria-busy");
+      }
+    }
+
+    elements.emailSearch.addEventListener("input", loadUsersForFilters);
+    elements.statusFilter.addEventListener("change", loadUsersForFilters);
+    elements.refreshButton.addEventListener("click", loadDashboard);
+    elements.closeDialog.addEventListener("click", () => elements.dialog.close());
+    elements.doneDialog.addEventListener("click", () => elements.dialog.close());
+    elements.dialog.addEventListener("click", event => {
+      if (event.target === elements.dialog) elements.dialog.close();
+    });
+    elements.body.addEventListener("click", async event => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+      const user = mockUsers.find(item => item.id === button.dataset.userId);
+      if (!user) {
+        elements.dashboardNotice.classList.add("error");
+        elements.dashboardNotice.textContent = "The selected user could not be found.";
+        return;
+      }
+
+      if (button.dataset.action === "view") {
+        showUserDetails(user);
+        return;
+      }
+
+      const confirmed = window.confirm(`Mark ${user.email} as deleted in this demo? This does not change a server account.`);
+      if (!confirmed) return;
+      button.disabled = true;
+      try {
+        await deleteUser(user.id);
+        await loadDashboard();
+        elements.dashboardNotice.classList.remove("error");
+        elements.dashboardNotice.textContent = `${user.email} marked deleted in demo data. No server account was changed.`;
+      } catch (error) {
+        elements.dashboardNotice.classList.add("error");
+        elements.dashboardNotice.textContent = `Could not update demo user: ${error.message}`;
+      }
+    });
+
+    async function loadUsersForFilters() {
+      try {
+        renderUsers(await fetchUsers());
+      } catch (error) {
+        elements.dashboardNotice.classList.add("error");
+        elements.dashboardNotice.textContent = `Could not load users: ${error.message}`;
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
