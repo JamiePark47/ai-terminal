@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0e0e10" />
-  <title>AI TERMINAL</title>
+  <meta name="theme-color" content="#09090b" />
+  <title>API terminal</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
   <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
@@ -14,41 +14,41 @@
     <header class="home-nav">
       <a class="brand" href="#home-view">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">AI Terminal</span>
+        <span class="brand-name">API terminal</span>
       </a>
       <nav class="home-links" aria-label="Home">
         <a href="#features">Features</a>
         <a href="#providers">Providers</a>
         <a href="#security">Security</a>
       </nav>
-      <button type="button" class="btn btn-accent js-open-terminal">[Open Terminal]</button>
+      <button type="button" class="btn btn-accent js-open-terminal">Open Terminal</button>
     </header>
 
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="pixel-dot" aria-hidden="true"></span> BYOK // ZERO-CONFIG v1.0</p>
+          <p class="eyebrow"><span class="pixel-dot" aria-hidden="true"></span> Browser-based · bring your own key</p>
           <h1>One key, every model.</h1>
-          <p class="hero-sub">A zero-config, client-side AI terminal. Paste any API key and start building immediately.</p>
+          <p class="hero-sub">A zero-config, client-side API terminal. Paste any API key and start building immediately.</p>
           <div class="hero-actions">
-            <button type="button" class="btn btn-accent js-open-terminal">[Open Terminal]</button>
-            <a class="btn btn-secondary" href="#providers">[Supported Keys]</a>
+            <button type="button" class="btn btn-accent js-open-terminal">Open Terminal</button>
+            <a class="btn btn-secondary" href="#providers">Supported keys</a>
           </div>
         </div>
         <aside class="privacy-card" id="privacy-spec">
-          <p class="card-kicker">// PRIVACY SPEC</p>
+          <p class="card-kicker">Privacy</p>
           <p>No backend server. No accounts. No tracking. Your API key is stored locally in your browser (localStorage) and never leaves your machine.</p>
           <ul class="spec-list">
-            <li>BACKEND : NONE</li>
-            <li>STORAGE : LOCALSTORAGE</li>
-            <li>EMOJIS : FORBIDDEN</li>
-            <li>BUILD : ZERO-STEP HTML</li>
+            <li>Backend: none</li>
+            <li>Storage: local browser</li>
+            <li>Emoji-free responses</li>
+            <li>Single-page app</li>
           </ul>
         </aside>
       </section>
 
       <section class="section" id="providers">
-        <p class="section-label">[01] AUTO-DETECTED PROVIDERS</p>
+        <p class="section-label">Auto-detected providers</p>
         <div class="provider-split">
           <div class="provider-tabs" id="provider-tabs" role="tablist" aria-label="Providers"></div>
           <div class="provider-window">
@@ -64,42 +64,42 @@
       </section>
 
       <section class="section" id="features">
-        <p class="section-label">[02] FEATURES</p>
+        <p class="section-label">Features</p>
         <div class="card-grid">
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[01] ZERO-CONFIG DETECTION</h2>
+            <h2>Zero-config detection</h2>
             <p>Automatically routes requests and picks a valid default model strictly from your API key prefix.</p>
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[02] CLIENT-SIDE ONLY</h2>
+            <h2>Client-side only</h2>
             <p>Runs purely in the browser via direct fetch() calls. Zero backend maintenance, zero server costs.</p>
           </article>
           <article class="info-card" id="no-emoji-rule">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[03] STRICT NO-EMOJI MODE</h2>
+            <h2>Emoji-free responses</h2>
             <p>Enforces clean developer output with monospace markdown, ASCII formatting, and dark terminal code blocks.</p>
           </article>
         </div>
       </section>
 
       <section class="section" id="security">
-        <p class="section-label">[03] SECURITY</p>
+        <p class="section-label">Security</p>
         <div class="card-grid">
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[01] LOCAL KEY STORAGE</h2>
+            <h2>Local key storage</h2>
             <p>The API key is saved only in this browser under localStorage api_key. It is not written to a server.</p>
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[02] NO ACCOUNT OR TRACKING</h2>
+            <h2>No account or tracking</h2>
             <p>There is no login, no analytics, and no backend that can see the key or the conversation.</p>
           </article>
           <article class="info-card">
             <span class="card-square" aria-hidden="true"></span>
-            <h2>[03] DIRECT PROVIDER CALLS</h2>
+            <h2>Direct provider calls</h2>
             <p>The browser sends the key only to the detected provider endpoint for that request.</p>
           </article>
         </div>
@@ -110,7 +110,7 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <span class="brand-mark brand-mark-sm" aria-hidden="true"></span>
-          <p class="footer-title">AI TERMINAL // BYOK v1.0</p>
+          <p class="footer-title">API terminal</p>
           <p>Client-side terminal. The key stays in this browser.</p>
         </div>
         <div>
@@ -131,68 +131,38 @@
           <a href="#no-emoji-rule">No-Emoji Rule</a>
         </div>
       </div>
-      <p class="copyright">COPYRIGHT 2026 AI TERMINAL - PURE CLIENT-SIDE SOFTWARE.</p>
+      <p class="copyright">Copyright 2026 API terminal. Client-side software.</p>
     </footer>
   </div>
 
   <div id="chat-view" class="hidden">
     <header class="chat-header">
-      <button type="button" class="brand brand-button" id="chat-logo">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>
-          <span class="brand-name">AI Terminal</span>
-          <span class="brand-sub">BYOK v1.0</span>
-        </span>
-      </button>
-      <div class="header-controls">
-        <label class="sr-only" for="api-key-input">API key</label>
-        <input
-          id="api-key-input"
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="PASTE API KEY"
-        />
-        <span id="provider-badge" class="status-pill" hidden>
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="provider-badge-text">INACTIVE</span>
-        </span>
-        <button type="button" id="save-key-btn" class="btn btn-accent">[Save]</button>
-        <span id="save-badge" class="save-badge" hidden>[Saved]</span>
-      </div>
-      <p class="key-note">Your API key is stored locally in your browser and never sent to any third-party server.</p>
+      <button type="button" id="sidebar-toggle" class="btn btn-secondary mobile-sidebar-toggle" aria-label="Toggle chat sidebar" aria-controls="chat-sidebar" aria-expanded="false">Chats</button>
+      <button type="button" id="chat-logo" class="chat-header-title" title="Return to home">New chat</button>
+      <button type="button" id="open-settings-btn" class="btn btn-secondary">Settings</button>
     </header>
 
     <div class="chat-workspace">
-      <aside class="chat-sidebar" aria-label="Local chat history">
-        <div class="chat-sidebar-heading">LOCAL CHATS</div>
-        <button type="button" id="new-chat-btn" class="btn btn-secondary new-chat-btn">[+ NEW CHAT]</button>
+      <aside id="chat-sidebar" class="chat-sidebar" aria-label="Local chat history">
+        <button type="button" id="new-chat-btn" class="btn btn-secondary new-chat-btn">New chat</button>
+        <p class="demo-notice" id="demo-notice">Demo mode · 1h retention · max 2 chats</p>
+        <nav id="chat-list" class="chat-list" aria-label="Saved chats"></nav>
         <div class="chat-history-actions">
-          <button type="button" id="export-chats-btn" class="btn btn-secondary">[EXPORT]</button>
-          <button type="button" id="import-chats-btn" class="btn btn-secondary">[IMPORT]</button>
+          <button type="button" id="export-chats-btn" class="btn btn-secondary">Export</button>
+          <button type="button" id="import-chats-btn" class="btn btn-secondary">Import</button>
           <input id="import-chats-input" class="hidden" type="file" accept="application/json,.json" aria-label="Import chat backup" />
         </div>
-        <nav id="chat-list" class="chat-list" aria-label="Saved chats"></nav>
       </aside>
       <main class="chat" id="chat">
         <section id="messages" class="messages" aria-live="polite" aria-relevant="additions">
           <div id="empty-state" class="empty-state">
-            <h2>Ready to build.</h2>
-            <p>Paste any API key above to initialize the session.</p>
-            <div class="prefix-chips" aria-label="Recognized key prefixes">
-              <span>SK-</span>
-              <span>GSK_</span>
-              <span>AIZA</span>
-              <span>SK-ANT-</span>
-              <span>SK-OR-</span>
-              <span>XAI-</span>
-            </div>
+            <p>Start a conversation</p>
           </div>
         </section>
         <template id="thought-log-template">
           <section class="thought-log" aria-label="Assistant activity">
             <button type="button" class="thought-toggle" aria-expanded="false">
-              <span class="thought-marker" aria-hidden="true">[&gt;]</span>
+              <span class="thought-marker" aria-hidden="true">›</span>
               <span class="thought-status" aria-live="off"></span>
             </button>
             <div class="thought-details" hidden>
@@ -207,17 +177,16 @@
       <div class="composer-inner">
         <div id="image-preview" class="image-preview hidden" role="group" aria-label="Selected image preview">
           <img id="image-preview-image" alt="Selected image preview" />
-          <button type="button" id="remove-image-btn" class="btn btn-secondary" aria-label="Remove attached image">[X]</button>
+          <button type="button" id="remove-image-btn" class="btn btn-secondary" aria-label="Remove attached image">Remove</button>
         </div>
         <p id="composer-error" class="composer-error hidden" role="alert"></p>
         <form id="composer-form" class="composer-form" autocomplete="off">
           <div class="composer-main">
-            <span class="composer-prefix" aria-hidden="true">&gt;</span>
             <label class="sr-only" for="message-input">Prompt</label>
             <textarea
               id="message-input"
               rows="1"
-              placeholder="Enter prompt... (Enter to send, Shift+Enter for newline)"
+              placeholder="Message..."
             ></textarea>
           </div>
           <div class="composer-toolbar">
@@ -229,8 +198,8 @@
             </div>
             <div class="composer-actions">
               <input id="image-input" class="hidden" type="file" accept="image/*" aria-label="Choose an image" />
-              <button type="button" id="image-upload-btn" class="btn btn-secondary" aria-label="Attach image">[IMG]</button>
-              <button type="submit" id="send-btn" class="btn btn-accent">[Send]</button>
+              <button type="button" id="image-upload-btn" class="btn btn-secondary" aria-label="Attach image">Image (Desktop)</button>
+              <button type="submit" id="send-btn" class="btn btn-accent">Send</button>
             </div>
           </div>
         </form>
@@ -238,12 +207,37 @@
     </footer>
   </div>
 
+  <div id="settings-modal" class="settings-modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <section class="settings-card">
+      <div class="settings-heading">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" id="close-settings-btn" class="btn btn-secondary" aria-label="Close settings">Close</button>
+      </div>
+      <label for="api-key-input">API key</label>
+      <input id="api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste API key" />
+      <div class="settings-status">
+        <span id="provider-badge" class="status-pill" hidden>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="provider-badge-text">Inactive</span>
+        </span>
+        <p class="key-note">Your API key is stored locally in this browser.</p>
+      </div>
+      <label for="model-select">Model</label>
+      <input id="model-select" type="text" list="model-options" autocomplete="off" spellcheck="false" aria-label="Model" />
+      <datalist id="model-options"></datalist>
+      <div class="settings-actions">
+        <span id="save-badge" class="save-badge" hidden>Saved</span>
+        <button type="button" id="save-key-btn" class="btn btn-accent">Save</button>
+      </div>
+    </section>
+  </div>
+
   <div id="verify-modal" class="verify-modal hidden" role="dialog" aria-modal="true" aria-labelledby="verify-title">
     <div class="verify-card">
       <p class="card-kicker" id="verify-title">// HUMAN CHECK</p>
       <p class="verify-copy">Complete the check to open the terminal.</p>
       <div id="turnstile-widget"></div>
-      <p id="verify-error" class="verify-error hidden">[ERR] Verification failed. Try again.</p>
+      <p id="verify-error" class="verify-error hidden">Verification failed. Try again.</p>
     </div>
   </div>
 

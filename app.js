@@ -1,5 +1,10 @@
+const IS_DEMO = true;
+
 (() => {
   const STORAGE_API_KEY = "api_key";
+  const STORAGE_MODELS_KEY = "ai_terminal_models";
+  const CHAT_RETENTION_MS = 60 * 60 * 1000;
+  const MAX_DEMO_CHATS = 2;
   const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
   const IMAGE_PROVIDER_ERROR = "[ERR] Image upload requires a vision-capable key (OpenAI, Gemini, or Claude).";
   const SYSTEM_INSTRUCTION =
@@ -59,6 +64,8 @@
   const apiKeyInput = document.getElementById("api-key-input");
   const saveKeyBtn = document.getElementById("save-key-btn");
   const saveBadge = document.getElementById("save-badge");
+  const modelSelect = document.getElementById("model-select");
+  const modelOptions = document.getElementById("model-options");
   const providerBadge = document.getElementById("provider-badge");
   const providerBadgeText = document.getElementById("provider-badge-text");
   const newChatBtn = document.getElementById("new-chat-btn");
@@ -82,6 +89,12 @@
   const composerModelName = document.getElementById("composer-model-name");
   const composerProvider = document.querySelector(".composer-provider");
   const toastEl = document.getElementById("toast");
+  const settingsModal = document.getElementById("settings-modal");
+  const openSettingsBtn = document.getElementById("open-settings-btn");
+  const closeSettingsBtn = document.getElementById("close-settings-btn");
+  const activeChatTitle = document.getElementById("chat-logo");
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  const demoNotice = document.getElementById("demo-notice");
   const CHAT_STORAGE_KEY = "ai_terminal_chats";
 
   let conversationHistory = [];
@@ -124,33 +137,67 @@
   }
 
   function updateProviderBadge() {
-    const provider = detectProvider(getSavedApiKey());
+    const provider = detectProvider(currentApiKey());
     updateComposerProvider();
     if (!provider) {
       providerBadge.hidden = true;
-      providerBadgeText.textContent = "INACTIVE";
+      providerBadgeText.textContent = "Inactive";
+      renderModelOptions(null);
       return;
     }
     providerBadge.hidden = false;
-    providerBadgeText.textContent = `${provider.label} ACTIVE`;
+    providerBadgeText.textContent = `${provider.label} active`;
+    renderModelOptions(provider);
   }
 
   function updateComposerProvider() {
     const provider = detectProvider(currentApiKey());
     if (!provider) {
-      composerProviderName.textContent = "NO PROVIDER";
-      composerModelName.textContent = "SAVE A KEY TO SELECT MODEL";
+      composerProviderName.textContent = "No provider";
+      composerModelName.textContent = "Save a key to select a model";
       composerProvider.classList.remove("is-active");
       return;
     }
-    composerProviderName.textContent = provider.label.toUpperCase();
-    composerModelName.textContent = provider.model;
+    composerProviderName.textContent = provider.label;
+    composerModelName.textContent = selectedModel(provider);
     composerProvider.classList.add("is-active");
+  }
+
+  function savedModels() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_MODELS_KEY) || "{}");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    } catch (_error) {
+      return {};
+    }
+  }
+
+  function selectedModel(provider) {
+    const models = savedModels();
+    return typeof models[provider.id] === "string" && models[provider.id].trim()
+      ? models[provider.id].trim()
+      : provider.model;
+  }
+
+  function renderModelOptions(provider) {
+    modelOptions.replaceChildren();
+    if (!provider) {
+      modelSelect.value = "";
+      modelSelect.placeholder = "Save a key to select a model";
+      modelSelect.disabled = true;
+      return;
+    }
+    const option = document.createElement("option");
+    option.value = provider.model;
+    modelOptions.appendChild(option);
+    modelSelect.placeholder = provider.model;
+    modelSelect.value = selectedModel(provider);
+    modelSelect.disabled = false;
   }
 
   function currentProviderLabel() {
     const provider = detectProvider(currentApiKey());
-    return provider ? provider.label.toUpperCase() : "AI";
+    return provider ? provider.label : "AI";
   }
 
   function showToast(message) {
@@ -173,21 +220,30 @@
   function restoreApiKey() {
     apiKeyInput.value = getSavedApiKey();
     updateProviderBadge();
+    updateComposerProvider();
   }
 
   function saveApiKey() {
-    const key = apiKeyInput.value.trim();
+    const enteredKey = apiKeyInput.value.trim();
+    const key = enteredKey || getSavedApiKey();
     const provider = detectProvider(key);
     if (!provider) {
-      appendErrorMessage(keyErrorMessage(key));
+      showToast(keyErrorMessage(key));
       updateProviderBadge();
       return;
     }
-    localStorage.setItem(STORAGE_API_KEY, key);
+    if (enteredKey) {
+      localStorage.setItem(STORAGE_API_KEY, key);
+    }
+    const models = savedModels();
+    models[provider.id] = modelSelect.value || provider.model;
+    localStorage.setItem(STORAGE_MODELS_KEY, JSON.stringify(models));
     apiKeyInput.value = key;
     updateProviderBadge();
+    updateComposerProvider();
     showSaveBadge();
-    showToast(`${provider.label} key saved locally.`);
+    showToast(enteredKey ? `${provider.label} key saved locally.` : "Settings saved locally.");
+    closeSettings();
   }
 
   function hideEmptyState() {
@@ -247,7 +303,7 @@
   }
 
   function showComposerError(message) {
-    composerError.textContent = message;
+    composerError.textContent = String(message).replace(/^\[ERR\]\s*/, "");
     composerError.classList.remove("hidden");
   }
 
@@ -267,6 +323,10 @@
   }
 
   function readImageFile(file) {
+    if (IS_DEMO) {
+      showToast("Image upload and vision analysis are available in the full desktop app.");
+      return;
+    }
     setSelectedImage(null);
     clearComposerError();
     const mimeType = file.type.toLowerCase();
@@ -304,6 +364,9 @@
 
   function updateComposerControls() {
     imageUploadBtn.disabled = isSending || isReadingImage;
+    imageUploadBtn.setAttribute("aria-disabled", String(IS_DEMO || isSending || isReadingImage));
+    imageUploadBtn.classList.toggle("is-demo-disabled", IS_DEMO);
+    imageUploadBtn.textContent = IS_DEMO ? "Image (Desktop)" : "Image";
     removeImageBtn.disabled = isSending || isReadingImage;
     sendBtn.disabled = isSending || isReadingImage;
     newChatBtn.disabled = isSending || isReadingImage;
@@ -384,18 +447,18 @@
       const copyBtn = document.createElement("button");
       copyBtn.type = "button";
       copyBtn.className = "copy-btn";
-      copyBtn.textContent = "[COPY]";
+      copyBtn.textContent = "Copy";
       copyBtn.addEventListener("click", async () => {
         const code = pre.textContent || "";
         const copied = await copyCodeText(code);
         if (!copied) {
-          copyBtn.textContent = "[COPY]";
+          copyBtn.textContent = "Copy";
           return;
         }
-        copyBtn.textContent = "[COPIED]";
+        copyBtn.textContent = "Copied";
         copyBtn.classList.add("is-copied");
         setTimeout(() => {
-          copyBtn.textContent = "[COPY]";
+          copyBtn.textContent = "Copy";
           copyBtn.classList.remove("is-copied");
         }, 1600);
       });
@@ -431,7 +494,7 @@
         }
         const text = document.createElement("span");
         const entryText = cleanAssistantText(entry.text);
-        text.textContent = entry.type === "reasoning" ? `[REASONING] ${entryText}` : entryText;
+        text.textContent = entry.type === "reasoning" ? `Reasoning: ${entryText}` : entryText;
         item.appendChild(text);
         entries.appendChild(item);
       });
@@ -439,7 +502,7 @@
 
     function setExpanded(expanded) {
       toggle.setAttribute("aria-expanded", String(expanded));
-      marker.textContent = expanded ? "[v]" : "[>]";
+      marker.textContent = expanded ? "⌄" : "›";
       details.hidden = !expanded;
     }
 
@@ -447,7 +510,7 @@
       const duration = isPending
         ? Math.floor((Date.now() - startedAt) / 1000)
         : finalDuration;
-      status.textContent = isPending ? `THINKING... ${duration}s` : `THOUGHT FOR ${duration}s`;
+      status.textContent = isPending ? `Thinking · ${duration}s` : `Thought for ${duration}s`;
     }
 
     toggle.addEventListener("click", () => {
@@ -528,7 +591,7 @@
     hideEmptyState();
     const { row, bubble } = createMessageRow("error");
     const message = String(text || "");
-    bubble.textContent = message.startsWith("[ERR]") ? message : `[ERR] ${message}`;
+    bubble.textContent = message.replace(/^\[ERR\]\s*/, "");
     messagesEl.appendChild(row);
     scrollToBottom();
   }
@@ -632,7 +695,7 @@
     if (!Array.isArray(value)) {
       throw new Error("Backup must contain an array of chats.");
     }
-    return value.map((chat) => {
+    const validated = value.map((chat) => {
       if (
         !chat ||
         typeof chat !== "object" ||
@@ -642,6 +705,8 @@
         typeof chat.title !== "string" ||
         typeof chat.updatedAt !== "string" ||
         !Number.isFinite(Date.parse(chat.updatedAt)) ||
+        (chat.createdAt !== undefined &&
+          (typeof chat.createdAt !== "string" || !Number.isFinite(Date.parse(chat.createdAt)))) ||
         !Array.isArray(chat.messages) ||
         !chat.messages.every(isValidChatMessage)
       ) {
@@ -650,6 +715,7 @@
       return {
         id: chat.id,
         title: chat.title.slice(0, 160),
+        createdAt: chat.createdAt || chat.updatedAt,
         updatedAt: chat.updatedAt,
         messages: chat.messages.map((message) => ({
           role: message.role,
@@ -664,6 +730,41 @@
         })),
       };
     });
+    return validated;
+  }
+
+  function isChatExpired(chat, now = Date.now()) {
+    if (!IS_DEMO) {
+      return false;
+    }
+    const createdAt = Date.parse(chat.createdAt || chat.updatedAt);
+    return !Number.isFinite(createdAt) || now - createdAt >= CHAT_RETENTION_MS;
+  }
+
+  function pruneExpiredChats() {
+    if (!IS_DEMO) {
+      return false;
+    }
+    const remaining = chats
+      .filter((chat) => !isChatExpired(chat))
+      .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+      .slice(0, MAX_DEMO_CHATS);
+    if (remaining.length === chats.length) {
+      return false;
+    }
+    const activeExpired = activeChatId && !remaining.some((chat) => chat.id === activeChatId);
+    chats = remaining;
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chats));
+    } catch (_error) {
+      showComposerError("Expired chats were removed from this session but could not be cleared from browser storage.");
+    }
+    if (activeExpired) {
+      activeChatId = null;
+      conversationHistory = [];
+      resetConversationView();
+    }
+    return true;
   }
 
   function readSavedChats() {
@@ -672,7 +773,19 @@
       if (!saved) {
         return [];
       }
-      return validateChatList(JSON.parse(saved));
+      const sourceChats = JSON.parse(saved);
+      const loaded = validateChatList(sourceChats);
+      const retained = IS_DEMO
+        ? loaded
+          .filter((chat) => !isChatExpired(chat))
+          .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
+          .slice(0, MAX_DEMO_CHATS)
+        : loaded;
+      const needsTimestampMigration = sourceChats.some((chat) => !chat.createdAt);
+      if (retained.length !== loaded.length || needsTimestampMigration) {
+        localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(retained));
+      }
+      return retained;
     } catch (error) {
       historyLoadError = `[ERR] Local chat history could not be loaded: ${error.message}`;
       return [];
@@ -680,6 +793,7 @@
   }
 
   function renderChatList() {
+    pruneExpiredChats();
     chatList.replaceChildren();
     chats
       .slice()
@@ -706,7 +820,7 @@
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "chat-delete-btn";
-        remove.textContent = "[DEL]";
+        remove.textContent = "Delete";
         remove.setAttribute("aria-label", `Delete ${chat.title || "New Chat"}`);
         remove.disabled = isSending || isReadingImage;
         remove.addEventListener("click", () => deleteChat(chat.id));
@@ -715,10 +829,20 @@
         chatList.appendChild(item);
       });
     newChatBtn.disabled = isSending || isReadingImage;
+    demoNotice.hidden = !IS_DEMO;
+    if (activeChatTitle) {
+      const active = activeChat();
+      activeChatTitle.textContent = active ? (active.title || "New chat") : "New chat";
+    }
   }
 
   function persistChats(nextChats) {
-    chats = nextChats;
+    const candidates = IS_DEMO ? nextChats.filter((chat) => !isChatExpired(chat)) : nextChats;
+    if (IS_DEMO && candidates.length > MAX_DEMO_CHATS) {
+      showToast("Web Demo allows up to 2 active chats. Delete an existing chat or download the desktop app.");
+      return false;
+    }
+    chats = candidates;
     try {
       localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chats));
       historyLoadError = "";
@@ -758,7 +882,13 @@
       : firstUserMessage
         ? (firstUserMessage.content.trim() || (firstUserMessage.image ? "Image chat" : "New Chat")).slice(0, 52)
         : "New Chat";
-    const chat = { id: activeChatId, title, updatedAt, messages };
+    const chat = {
+      id: activeChatId,
+      title,
+      createdAt: current ? current.createdAt : updatedAt,
+      updatedAt,
+      messages,
+    };
     const nextChats = [chat, ...chats.filter((item) => item.id !== activeChatId)];
     persistChats(nextChats);
   }
@@ -775,6 +905,10 @@
       }
     });
     renderChatList();
+    if (chatView.classList.contains("is-sidebar-open")) {
+      chatView.classList.remove("is-sidebar-open");
+      sidebarToggle.setAttribute("aria-expanded", "false");
+    }
     if (historyLoadError) {
       showComposerError(historyLoadError);
     }
@@ -802,6 +936,7 @@
   }
 
   function exportChats() {
+    pruneExpiredChats();
     const blob = new Blob([JSON.stringify(chats, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -814,7 +949,9 @@
 
   async function importChats(file) {
     try {
-      const imported = validateChatList(JSON.parse(await file.text()));
+      pruneExpiredChats();
+      const importedChats = validateChatList(JSON.parse(await file.text()));
+      const imported = IS_DEMO ? importedChats.filter((chat) => !isChatExpired(chat)) : importedChats;
       const activeBefore = activeChat();
       const merged = new Map(chats.map((chat) => [chat.id, chat]));
       imported.forEach((chat) => {
@@ -823,7 +960,12 @@
           merged.set(chat.id, chat);
         }
       });
-      if (persistChats(Array.from(merged.values()))) {
+      const mergedChats = Array.from(merged.values());
+      if (IS_DEMO && mergedChats.length > MAX_DEMO_CHATS) {
+        showToast("Web Demo allows up to 2 active chats. Delete an existing chat or download the desktop app.");
+        return;
+      }
+      if (persistChats(mergedChats)) {
         const activeAfter = activeChat();
         if (activeBefore && activeAfter && activeAfter.updatedAt !== activeBefore.updatedAt) {
           displayChat(activeAfter);
@@ -842,10 +984,17 @@
     if (isSending || isReadingImage) {
       return;
     }
+    pruneExpiredChats();
+    if (IS_DEMO && chats.length >= MAX_DEMO_CHATS) {
+      showToast("Web Demo allows up to 2 active chats. Delete an existing chat or download the desktop app.");
+      return;
+    }
+    const now = new Date().toISOString();
     const chat = {
       id: createChatId(),
       title: "New Chat",
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
       messages: [],
     };
     displayChat(chat);
@@ -1117,19 +1266,24 @@
     if (isSending || isReadingImage) {
       return;
     }
-
     const text = messageInput.value.trim();
     const image = selectedImage;
+    pruneExpiredChats();
+    if (IS_DEMO && image) {
+      showToast("Image upload and vision analysis are available in the full desktop app.");
+      return;
+    }
     if (!text && !image) {
       return;
     }
 
     const apiKey = currentApiKey();
-    const provider = detectProvider(apiKey);
-    if (!provider) {
+    const detectedProvider = detectProvider(apiKey);
+    if (!detectedProvider) {
       appendErrorMessage(keyErrorMessage(apiKey));
       return;
     }
+    const provider = { ...detectedProvider, model: selectedModel(detectedProvider) };
 
     if (image && !["openai", "gemini", "claude"].includes(provider.id)) {
       showComposerError(IMAGE_PROVIDER_ERROR);
@@ -1159,7 +1313,10 @@
       if (image) {
         pendingMessage.addActivity("Attaching image payload");
       }
-      const reply = await requestAssistantReply(provider, apiKey, conversationHistory, pendingMessage.addActivity);
+      const historyForRequest = IS_DEMO
+        ? conversationHistory.map(({ image: _image, mimeType: _mimeType, ...message }) => message)
+        : conversationHistory;
+      const reply = await requestAssistantReply(provider, apiKey, historyForRequest, pendingMessage.addActivity);
       const thoughtDuration = Math.floor((Date.now() - startedAt) / 1000);
       conversationHistory.push({
         role: "assistant",
@@ -1289,11 +1446,18 @@
   function openTerminal() {
     homeView.classList.add("hidden");
     chatView.classList.remove("hidden");
-    if (!apiKeyInput.value.trim()) {
-      apiKeyInput.focus();
-    } else {
-      messageInput.focus();
-    }
+    messageInput.focus();
+  }
+
+  function openSettings() {
+    restoreApiKey();
+    settingsModal.classList.remove("hidden");
+    apiKeyInput.focus();
+  }
+
+  function closeSettings() {
+    settingsModal.classList.add("hidden");
+    openSettingsBtn.focus();
   }
 
   function closeVerifyModal() {
@@ -1305,11 +1469,11 @@
   let pendingVerifyError = "";
 
   function showVerifyError(message) {
-    pendingVerifyError = message;
+    pendingVerifyError = String(message).replace(/^\[ERR\]\s*/, "");
     if (!verifyError) {
       return;
     }
-    verifyError.textContent = message;
+    verifyError.textContent = pendingVerifyError;
     if (verifyModal && !verifyModal.classList.contains("hidden")) {
       verifyError.classList.remove("hidden");
     }
@@ -1416,6 +1580,23 @@
   renderProviderTabs();
 
   saveKeyBtn.addEventListener("click", saveApiKey);
+  openSettingsBtn.addEventListener("click", openSettings);
+  closeSettingsBtn.addEventListener("click", closeSettings);
+  settingsModal.addEventListener("click", (event) => {
+    if (event.target === settingsModal) {
+      closeSettings();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !settingsModal.classList.contains("hidden")) {
+      closeSettings();
+    }
+  });
+  modelSelect.addEventListener("change", updateComposerProvider);
+  sidebarToggle.addEventListener("click", () => {
+    const expanded = chatView.classList.toggle("is-sidebar-open");
+    sidebarToggle.setAttribute("aria-expanded", String(expanded));
+  });
   newChatBtn.addEventListener("click", newChat);
   exportChatsBtn.addEventListener("click", exportChats);
   importChatsBtn.addEventListener("click", () => importChatsInput.click());
@@ -1434,13 +1615,19 @@
   });
 
   messageInput.addEventListener("input", autoResizeTextarea);
-  imageUploadBtn.addEventListener("click", () => imageInput.click());
+  imageUploadBtn.addEventListener("click", () => {
+    if (IS_DEMO) {
+      showToast("Image upload and vision analysis are available in the full desktop app.");
+      return;
+    }
+    imageInput.click();
+  });
   imageInput.addEventListener("change", () => {
     const file = imageInput.files && imageInput.files[0];
     if (file) {
       readImageFile(file);
-      imageInput.value = "";
     }
+    imageInput.value = "";
   });
   removeImageBtn.addEventListener("click", () => {
     imageInput.value = "";
@@ -1459,6 +1646,8 @@
   clearObsoleteSettings();
   restoreApiKey();
   chats = readSavedChats();
+  demoNotice.hidden = !IS_DEMO;
+  updateComposerControls();
   const mostRecentChat = chats
     .slice()
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
