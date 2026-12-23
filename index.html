@@ -21,7 +21,7 @@
         <a href="#providers">Providers</a>
         <a href="#security">Security</a>
       </nav>
-      <button type="button" class="btn btn-accent js-open-terminal">Open Terminal</button>
+      <button type="button" class="btn btn-accent js-open-terminal">Sign in</button>
     </header>
 
     <main>
@@ -31,7 +31,7 @@
           <h1>One key, every model.</h1>
           <p class="hero-sub">A zero-config, client-side API terminal. Paste any API key and start building immediately.</p>
           <div class="hero-actions">
-            <button type="button" class="btn btn-accent js-open-terminal">Open Terminal</button>
+            <button type="button" class="btn btn-accent js-open-terminal">Sign in</button>
             <a class="btn btn-secondary" href="#providers">Supported keys</a>
           </div>
         </div>
@@ -115,7 +115,7 @@
         </div>
         <div>
           <p class="footer-heading">Product</p>
-          <button type="button" class="footer-link js-open-terminal">Open Terminal</button>
+          <button type="button" class="footer-link js-open-terminal">Sign in</button>
           <a href="#features">Features</a>
         </div>
         <div>
@@ -257,7 +257,11 @@
         <p id="auth-error" class="auth-error hidden" role="alert"></p>
         <button type="submit" id="auth-submit-btn" class="btn btn-accent auth-submit">Sign in</button>
       </form>
-      <p class="auth-demo-note">Authentication is provided by Supabase. Email confirmation may be required based on the project's Auth settings.</p>
+      <div class="oauth-actions" aria-label="Sign in with a provider">
+        <button type="button" id="google-auth-btn" class="btn btn-secondary">Continue with Google</button>
+        <button type="button" id="github-auth-btn" class="btn btn-secondary">Continue with GitHub</button>
+      </div>
+      <p class="auth-demo-note">Supabase manages account email and access. Email confirmation may be required based on the project's Auth settings. OAuth providers must be enabled in Supabase.</p>
       <p id="auth-privacy-note" class="auth-privacy-note">Account is used only for profile &amp; access management. Your AI API keys and chat history remain stored locally on your device.</p>
     </section>
   </div>
@@ -274,9 +278,17 @@
       </dl>
       <div class="account-actions">
         <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
-        <button type="button" id="delete-account-btn" class="btn btn-danger-muted" disabled aria-describedby="delete-account-note">Delete account</button>
+        <button type="button" id="delete-account-btn" class="btn btn-danger-muted" aria-describedby="delete-account-note">Delete account</button>
       </div>
-      <p id="delete-account-note" class="account-note">Account deletion is disabled until a secure server-side deletion function is available.</p>
+      <p id="delete-account-note" class="account-note">Deleting your account requires the Supabase delete_user function. Your API keys and chat history stay in this browser.</p>
+      <p id="delete-account-error" class="auth-error hidden" role="alert"></p>
+      <div id="delete-account-confirmation" class="delete-confirmation hidden">
+        <p>Delete your Supabase account permanently? This cannot be undone.</p>
+        <div class="account-actions">
+          <button type="button" id="cancel-delete-account-btn" class="btn btn-secondary">Cancel</button>
+          <button type="button" id="confirm-delete-account-btn" class="btn btn-danger-muted">Confirm deletion</button>
+        </div>
+      </div>
     </section>
   </div>
 
