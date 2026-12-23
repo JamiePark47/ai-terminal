@@ -105,11 +105,18 @@ const IS_DEMO = true;
   const signInTab = document.getElementById("sign-in-tab");
   const signUpTab = document.getElementById("sign-up-tab");
   const closeAuthBtn = document.getElementById("close-auth-btn");
+  const googleAuthBtn = document.getElementById("google-auth-btn");
+  const githubAuthBtn = document.getElementById("github-auth-btn");
   const accountModal = document.getElementById("account-modal");
   const accountEmail = document.getElementById("account-email");
   const accountJoined = document.getElementById("account-joined");
   const closeAccountBtn = document.getElementById("close-account-btn");
   const signOutBtn = document.getElementById("sign-out-btn");
+  const deleteAccountBtn = document.getElementById("delete-account-btn");
+  const deleteAccountConfirmation = document.getElementById("delete-account-confirmation");
+  const cancelDeleteAccountBtn = document.getElementById("cancel-delete-account-btn");
+  const confirmDeleteAccountBtn = document.getElementById("confirm-delete-account-btn");
+  const deleteAccountError = document.getElementById("delete-account-error");
   const activeChatTitle = document.getElementById("chat-logo");
   const sidebarToggle = document.getElementById("sidebar-toggle");
   const demoNotice = document.getElementById("demo-notice");
@@ -1486,6 +1493,9 @@ const IS_DEMO = true;
   }
 
   function renderAccountTrigger() {
+    document.querySelectorAll(".js-open-terminal").forEach((button) => {
+      button.textContent = authUser ? "Open Terminal" : "Sign in";
+    });
     if (!authUser) {
       accountTrigger.textContent = "Sign in";
       accountTrigger.title = "Sign in to your account";
@@ -1512,6 +1522,9 @@ const IS_DEMO = true;
   function setAuthUser(user) {
     authUser = user;
     renderAccountTrigger();
+    if (!authUser) {
+      resetDeleteAccountConfirmation();
+    }
     if (!accountModal.classList.contains("hidden")) {
       if (authUser) {
         renderAccountDetails();
@@ -1578,6 +1591,7 @@ const IS_DEMO = true;
       openAuthModal();
       return;
     }
+    resetDeleteAccountConfirmation();
     renderAccountDetails();
     accountModal.classList.remove("hidden");
     closeAccountBtn.focus();
@@ -1624,6 +1638,57 @@ const IS_DEMO = true;
       throw error;
     }
     setAuthUser(null);
+  }
+
+  async function signInWithOAuth(provider) {
+    authError.classList.add("hidden");
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { error } = await requireSupabaseClient().auth.signInWithOAuth({
+      provider,
+      options: { redirectTo },
+    });
+    if (error) {
+      throw error;
+    }
+  }
+
+  function resetDeleteAccountConfirmation() {
+    deleteAccountConfirmation.classList.add("hidden");
+    deleteAccountError.classList.add("hidden");
+    deleteAccountError.textContent = "";
+    deleteAccountBtn.disabled = false;
+    confirmDeleteAccountBtn.disabled = false;
+  }
+
+  function showDeleteAccountError(message) {
+    deleteAccountError.textContent = message;
+    deleteAccountError.classList.remove("hidden");
+  }
+
+  async function confirmDeleteAccount() {
+    deleteAccountError.classList.add("hidden");
+    deleteAccountBtn.disabled = true;
+    confirmDeleteAccountBtn.disabled = true;
+    signOutBtn.disabled = true;
+    try {
+      const { error } = await requireSupabaseClient().rpc("delete_user");
+      if (error) {
+        throw error;
+      }
+      const { error: signOutError } = await requireSupabaseClient().auth.signOut({ scope: "local" });
+      if (signOutError) {
+        throw new Error(`Account deleted, but the local session could not be cleared: ${signOutError.message}`);
+      }
+      setAuthUser(null);
+      closeAccountModal();
+      showToast("Account deleted.");
+    } catch (error) {
+      showDeleteAccountError(error instanceof Error ? error.message : "Could not delete the account.");
+      deleteAccountBtn.disabled = false;
+      confirmDeleteAccountBtn.disabled = false;
+    } finally {
+      signOutBtn.disabled = false;
+    }
   }
 
   async function submitAuthForm(event) {
@@ -1716,6 +1781,10 @@ const IS_DEMO = true;
   }
 
   function requestTerminal() {
+    if (!authUser) {
+      openAuthModal();
+      return;
+    }
     if (sessionStorage.getItem(VERIFY_FLAG) === "true") {
       closeVerifyModal();
       openTerminal();
@@ -1811,6 +1880,20 @@ const IS_DEMO = true;
   signInTab.addEventListener("click", () => setAuthMode("sign-in"));
   signUpTab.addEventListener("click", () => setAuthMode("sign-up"));
   authForm.addEventListener("submit", submitAuthForm);
+  googleAuthBtn.addEventListener("click", async () => {
+    try {
+      await signInWithOAuth("google");
+    } catch (error) {
+      showAuthError(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
+    }
+  });
+  githubAuthBtn.addEventListener("click", async () => {
+    try {
+      await signInWithOAuth("github");
+    } catch (error) {
+      showAuthError(error instanceof Error ? error.message : "GitHub sign-in failed. Please try again.");
+    }
+  });
   closeAccountBtn.addEventListener("click", closeAccountModal);
   accountModal.addEventListener("click", (event) => {
     if (event.target === accountModal) {
@@ -1825,6 +1908,16 @@ const IS_DEMO = true;
       showToast(error instanceof Error ? error.message : "Could not sign out.");
     }
   });
+  deleteAccountBtn.addEventListener("click", () => {
+    deleteAccountError.classList.add("hidden");
+    deleteAccountConfirmation.classList.remove("hidden");
+    confirmDeleteAccountBtn.focus();
+  });
+  cancelDeleteAccountBtn.addEventListener("click", () => {
+    resetDeleteAccountConfirmation();
+    deleteAccountBtn.focus();
+  });
+  confirmDeleteAccountBtn.addEventListener("click", confirmDeleteAccount);
   modelSelect.addEventListener("change", updateComposerProvider);
   sidebarToggle.addEventListener("click", () => {
     const expanded = chatView.classList.toggle("is-sidebar-open");

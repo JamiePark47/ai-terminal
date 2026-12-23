@@ -2783,6 +2783,19 @@ select:focus-visible {
   margin-top: 16px;
 }
 
+.oauth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.oauth-actions .btn {
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 .auth-demo-note,
 .auth-privacy-note {
   margin: 14px 0 0;
@@ -2851,4 +2864,32 @@ select:focus-visible {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.delete-confirmation {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.delete-confirmation > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delete-confirmation .account-actions {
+  margin-top: 12px;
+}
+
+.account-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 380px) {
+  .oauth-actions {
+    grid-template-columns: 1fr;
+  }
 }
