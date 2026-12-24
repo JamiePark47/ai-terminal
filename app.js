@@ -105,8 +105,6 @@ const IS_DEMO = true;
   const signInTab = document.getElementById("sign-in-tab");
   const signUpTab = document.getElementById("sign-up-tab");
   const closeAuthBtn = document.getElementById("close-auth-btn");
-  const googleAuthBtn = document.getElementById("google-auth-btn");
-  const githubAuthBtn = document.getElementById("github-auth-btn");
   const accountModal = document.getElementById("account-modal");
   const accountEmail = document.getElementById("account-email");
   const accountJoined = document.getElementById("account-joined");
@@ -1640,18 +1638,6 @@ const IS_DEMO = true;
     setAuthUser(null);
   }
 
-  async function signInWithOAuth(provider) {
-    authError.classList.add("hidden");
-    const redirectTo = `${window.location.origin}${window.location.pathname}`;
-    const { error } = await requireSupabaseClient().auth.signInWithOAuth({
-      provider,
-      options: { redirectTo },
-    });
-    if (error) {
-      throw error;
-    }
-  }
-
   function resetDeleteAccountConfirmation() {
     deleteAccountConfirmation.classList.add("hidden");
     deleteAccountError.classList.add("hidden");
@@ -1880,20 +1866,6 @@ const IS_DEMO = true;
   signInTab.addEventListener("click", () => setAuthMode("sign-in"));
   signUpTab.addEventListener("click", () => setAuthMode("sign-up"));
   authForm.addEventListener("submit", submitAuthForm);
-  googleAuthBtn.addEventListener("click", async () => {
-    try {
-      await signInWithOAuth("google");
-    } catch (error) {
-      showAuthError(error instanceof Error ? error.message : "Google sign-in failed. Please try again.");
-    }
-  });
-  githubAuthBtn.addEventListener("click", async () => {
-    try {
-      await signInWithOAuth("github");
-    } catch (error) {
-      showAuthError(error instanceof Error ? error.message : "GitHub sign-in failed. Please try again.");
-    }
-  });
   closeAccountBtn.addEventListener("click", closeAccountModal);
   accountModal.addEventListener("click", (event) => {
     if (event.target === accountModal) {
